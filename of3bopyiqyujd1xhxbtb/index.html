@@ -320,8 +320,31 @@
   .lightbox img{max-width:100%;max-height:88dvh;border-radius:10px;box-shadow:0 30px 70px -30px #000}
 
   /* music */
-  .music{
+  .music-dock{
     position:fixed;bottom:max(1rem,env(safe-area-inset-bottom));inset-inline-start:1rem;z-index:50;
+    display:flex;align-items:center;gap:.5rem;
+  }
+  .music-dock[hidden]{display:none}
+  .music-panel{
+    width:200px;height:113px;border-radius:12px;overflow:hidden;background:#0a1a13;
+    border:1px solid rgba(233,197,131,.35);box-shadow:0 20px 44px -24px #000;
+    opacity:0;transform:translateY(6px) scale(.96);transform-origin:bottom left;
+    pointer-events:none;transition:opacity .32s ease,transform .32s ease;
+  }
+  .music-panel.open{opacity:1;transform:none;pointer-events:auto}
+  .music-panel iframe{display:block;width:200px;height:113px;border:0}
+  .music-mute{
+    width:34px;height:34px;border-radius:50%;display:grid;place-items:center;cursor:pointer;
+    border:1px solid rgba(233,197,131,.35);background:rgba(10,26,19,.85);color:var(--gold);
+    -webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);transition:border-color .3s,transform .25s;
+  }
+  .music-mute:hover{border-color:rgba(233,197,131,.7);transform:scale(1.05)}
+  .music-mute[hidden]{display:none}
+  .music-mute svg{width:15px;height:15px}
+  .music-mute .ic-off{display:none}
+  .music-mute.muted .ic-on{display:none}
+  .music-mute.muted .ic-off{display:block}
+  .music{
     width:46px;height:46px;border-radius:50%;display:grid;place-items:center;cursor:pointer;
     border:1px solid rgba(233,197,131,.4);background:rgba(10,26,19,.85);
     -webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);
@@ -376,14 +399,26 @@
   <footer>Merry Christmas <span>&middot; 2026</span></footer>
 </main>
 
-<button class="music" id="musicBtn" hidden aria-label="Toggle music">
-  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round">
-    <rect class="bar" x="4" y="9" width="2.6" height="6" rx="1.3" fill="currentColor" stroke="none"/>
-    <rect class="bar" x="10.7" y="5" width="2.6" height="14" rx="1.3" fill="currentColor" stroke="none"/>
-    <rect class="bar" x="17.4" y="8" width="2.6" height="8" rx="1.3" fill="currentColor" stroke="none"/>
-  </svg>
-</button>
-<audio id="song" loop preload="none"></audio>
+<div class="music-dock" id="musicDock" hidden>
+  <div class="music-panel" id="musicPanel" aria-hidden="true"><div id="ytPlayer"></div></div>
+  <button class="music-mute" id="musicMuteBtn" hidden aria-label="Mute music">
+    <svg class="ic-on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M4 9.5v5h3l4 3.5V6L7 9.5H4z" fill="currentColor" stroke="none"/>
+      <path d="M15.5 9a4 4 0 0 1 0 6"/><path d="M18 6.5a7.5 7.5 0 0 1 0 11"/>
+    </svg>
+    <svg class="ic-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M4 9.5v5h3l4 3.5V6L7 9.5H4z" fill="currentColor" stroke="none"/>
+      <path d="M16 9.5l5 5"/><path d="M21 9.5l-5 5"/>
+    </svg>
+  </button>
+  <button class="music" id="musicBtn" aria-label="Show the song">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round">
+      <rect class="bar" x="4" y="9" width="2.6" height="6" rx="1.3" fill="currentColor" stroke="none"/>
+      <rect class="bar" x="10.7" y="5" width="2.6" height="14" rx="1.3" fill="currentColor" stroke="none"/>
+      <rect class="bar" x="17.4" y="8" width="2.6" height="8" rx="1.3" fill="currentColor" stroke="none"/>
+    </svg>
+  </button>
+</div>
 
 <div class="overlay" id="overlay" aria-hidden="true">
   <div class="halo" aria-hidden="true"></div>
@@ -413,7 +448,7 @@ const CONFIG = {
      It starts on the visitor's first tap, loops, and can be muted.
      Leave it empty and the music button simply does not appear.          */
   music: {
-    url: "",
+    youtube: "YEsTi0EKu7Q",   // the song, as a YouTube id (youtu.be/<id>)
     title: "Lovesong"
   },
 
@@ -977,33 +1012,86 @@ function burst(kind){
   if(!reduce) draw(); else { ctx.clearRect(0, 0, w, h); }
 })();
 
-/* ---------------- music ---------------- */
+/* ---------------- music: YouTube player ---------------- */
 (function music(){
-  const audio = $("#song"), btn = $("#musicBtn");
-  if(!CONFIG.music.url) return;
-  audio.src = CONFIG.music.url;
-  btn.hidden = false;
-  btn.setAttribute("aria-label", "Play music");
+  const id = CONFIG.music.youtube;
+  const dock = $("#musicDock"), btn = $("#musicBtn"), panel = $("#musicPanel"), muteBtn = $("#musicMuteBtn");
+  if(!id || !dock) return;
+  dock.hidden = false;
 
-  let started = false;
-  const start = () => {
-    if(started) return;
-    started = true;
-    audio.volume = 0.55;
-    audio.play().then(() => {
-      btn.classList.remove("paused");
-      btn.setAttribute("aria-label", "Mute music");
-    }).catch(() => { started = false; });
+  const LS_MUTED = "musicMuted";
+  let player = null, started = false, armed = 0;
+  let muted = localStorage.getItem(LS_MUTED) === "1";
+
+  const paintMute = () => {
+    muteBtn.classList.toggle("muted", muted);
+    muteBtn.setAttribute("aria-label", muted ? "Unmute music" : "Mute music");
   };
-  const firstTouch = () => { start(); };
-  document.addEventListener("pointerdown", firstTouch, { once: true, capture: true });
+  paintMute();
+
+  const tryPlay = () => {
+    if(!player || typeof player.playVideo !== "function") return;
+    if(muted) player.mute();
+    try { player.playVideo(); } catch(e){}
+  };
+
+  const armFirstTouch = () => {
+    if(armed >= 4) return;
+    armed++;
+    const go = () => tryPlay();
+    ["pointerdown", "touchstart", "keydown", "click"].forEach(ev =>
+      document.addEventListener(ev, go, { capture: true, passive: true, once: true }));
+  };
+
+  window.onYouTubeIframeAPIReady = function(){
+    player = new YT.Player("ytPlayer", {
+      width: 200, height: 113, videoId: id,
+      playerVars: {
+        autoplay: 1, controls: 1, disablekb: 1, loop: 1, playlist: id,
+        playsinline: 1, rel: 0, modestbranding: 1, origin: location.origin
+      },
+      events: {
+        onReady(){
+          if(muted) player.mute();
+          tryPlay();
+          setTimeout(() => { if(!started) armFirstTouch(); }, 1500);
+        },
+        onStateChange(e){
+          if(e.data === 1){
+            started = true;
+            btn.classList.remove("paused");
+            muteBtn.hidden = false;
+          }else if(e.data === 2 || e.data === 0){
+            btn.classList.add("paused");
+          }
+        }
+      }
+    });
+  };
+
+  window.musicState = () => (player && typeof player.getPlayerState === "function") ? player.getPlayerState() : null;
+
+  const api = document.createElement("script");
+  api.src = "https://www.youtube.com/iframe_api";
+  api.async = true;
+  document.head.appendChild(api);
 
   btn.addEventListener("click", e => {
     e.stopPropagation();
-    if(!started){ start(); return; }
-    audio.muted = !audio.muted;
-    btn.classList.toggle("paused", audio.muted);
-    btn.setAttribute("aria-label", audio.muted ? "Unmute music" : "Mute music");
+    const open = panel.classList.toggle("open");
+    panel.setAttribute("aria-hidden", open ? "false" : "true");
+    if(!started) tryPlay();
+  });
+
+  muteBtn.addEventListener("click", e => {
+    e.stopPropagation();
+    muted = !muted;
+    localStorage.setItem(LS_MUTED, muted ? "1" : "0");
+    paintMute();
+    if(player){
+      try { muted ? player.mute() : player.unMute(); } catch(err){}
+      if(!started) tryPlay();
+    }
   });
 })();
 
