@@ -196,6 +196,14 @@
     opacity:0;animation:up .8s cubic-bezier(.2,.9,.25,1) .26s forwards;
   }
   @keyframes up{from{opacity:0;transform:translateY(12px);filter:blur(5px)}to{opacity:1;transform:none;filter:none}}
+  /* text-only boxes: the message is the whole card */
+  .card.textonly{padding-top:2.6rem;padding-bottom:2rem}
+  .card.textonly .card-text{
+    font-size:clamp(1.55rem,6.6vw,1.95rem);line-height:1.6;color:#1f3227;margin:.5rem 0 0;
+  }
+  .text-only-foot{display:flex;align-items:center;justify-content:center;gap:.55rem;margin:1.7rem 0 .3rem;opacity:0;animation:up .8s ease .55s forwards}
+  .text-only-foot i{display:block;width:46px;height:1px;background:linear-gradient(90deg,transparent,rgba(169,119,58,.6),transparent)}
+  .text-only-foot b{width:5px;height:5px;transform:rotate(45deg);background:rgba(169,119,58,.8);border-radius:1px}
 
   .photos{display:grid;gap:.6rem;margin-top:1.3rem}
   .photos.two{grid-template-columns:1fr 1fr}
@@ -460,7 +468,8 @@ const CONFIG = {
 
     { day: 27,
       text: "today and every day since we met I never stopped thinking about you my love",
-      photos: [],
+      photos: ["photos/day27.jpg"],
+      bleed: true,
       animation: "sparkle" },
 
     { day: 28,
@@ -596,6 +605,7 @@ function openBox(box, tile){
   if(first){ opened.add(box.day); saveOpened(opened); }
 
   cardBody.innerHTML = buildCard(box);
+  card.classList.toggle("textonly", !(box.photos && box.photos.filter(Boolean).length) && !box.hero && box.type !== "counter");
   overlay.classList.add("show");
   overlay.setAttribute("aria-hidden", "false");
   document.body.style.overflow = "hidden";
@@ -626,6 +636,8 @@ function markTileOpened(day){
 }
 
 function buildCard(box){
+  const photos = (box.photos || []).filter(Boolean);
+  const textOnly = !photos.length && !box.hero && box.type !== "counter";
   let html = '<p class="card-day">December ' + box.day + "</p>" +
              '<div class="card-rule"><i></i><b></b><i></i></div>';
 
@@ -650,7 +662,6 @@ function buildCard(box){
             "</div>";
   }
 
-  const photos = (box.photos || []).filter(Boolean);
   if(photos.length === 1){
     html += '<div class="photos' + (box.bleed ? " bleed" : "") + (box.photoSmall ? " small" : "") + '">' +
               '<figure class="photo" style="margin:0"><img src="' + esc(photos[0]) + '" alt=""></figure>' +
@@ -666,6 +677,10 @@ function buildCard(box){
                 '<span class="gcount" id="gcount">1 / ' + photos.length + "</span>" +
               "</div>" +
             "</div>";
+  }
+
+  if(textOnly){
+    html += '<div class="text-only-foot"><i></i><b></b><i></i></div>';
   }
 
   html += '<section class="notes">' +
