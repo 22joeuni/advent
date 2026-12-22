@@ -615,7 +615,7 @@ function buildCard(box){
               '<p class="note-status" id="noteStatus" role="status"></p>' +
               "<button type=\"submit\">Send</button>" +
             "</form>" +
-            '<ul class="note-list" id="noteList"></ul>' +
+            '<ul class="note-list" id="noteList"><li class="note-empty">Loading…</li></ul>' +
           "</section>";
   return html;
 }
@@ -680,16 +680,20 @@ $("#lightbox").addEventListener("click", () => {
 
 /* ---------------- notes (replies) ---------------- */
 function replyURL(day){ return CONFIG.replies.bucket + "/day-" + day; }
+function fresh(url){ return url + (url.indexOf("?") === -1 ? "?" : "&") + "t=" + Date.now(); }
+
+async function fetchNotes(day){
+  const r = await fetch(fresh(replyURL(day)), { cache: "no-store" });
+  if(!r.ok) throw new Error("HTTP " + r.status);
+  const txt = await r.text();
+  let arr = [];
+  try{ arr = JSON.parse(txt); }catch(e){ arr = []; }
+  return Array.isArray(arr) ? arr : [];
+}
 
 async function loadNotes(day, listEl){
   try{
-    const r = await fetch(replyURL(day), { cache: "no-store" });
-    if(!r.ok) throw new Error("HTTP " + r.status);
-    const txt = await r.text();
-    let arr = [];
-    try{ arr = JSON.parse(txt); }catch(e){ arr = []; }
-    if(!Array.isArray(arr)) arr = [];
-    renderNotes(listEl, arr);
+    renderNotes(listEl, await fetchNotes(day));
   }catch(err){
     listEl.innerHTML = '<li class="note-empty">Notes are unavailable right now.</li>';
   }
@@ -735,15 +739,12 @@ function wireNotes(day){
 
     try{
       let arr = [];
-      try{
-        const r = await fetch(replyURL(day), { cache: "no-store" });
-        if(r.ok){ const t = await r.text(); const p = JSON.parse(t); if(Array.isArray(p)) arr = p; }
-      }catch(e){ /* start a fresh list if the read failed */ }
+      try{ arr = await fetchNotes(day); }catch(e){ arr = []; }
 
       arr.push(entry);
       if(arr.length > 200) arr = arr.slice(-200);
 
-      const w = await fetch(replyURL(day), {
+      const w = await fetch(fresh(replyURL(day)), {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(arr)
@@ -751,9 +752,9 @@ function wireNotes(day){
       if(!w.ok) throw new Error("HTTP " + w.status);
 
       form.reset();
+      renderNotes(listEl, arr);
       status.textContent = "Saved ♥";
       setTimeout(() => { if(status.textContent === "Saved ♥") status.textContent = ""; }, 2500);
-      await loadNotes(day, listEl);
     }catch(err){
       status.textContent = "Couldn't send — try again.";
       status.classList.add("err");
