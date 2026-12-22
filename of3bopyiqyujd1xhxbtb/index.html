@@ -207,6 +207,18 @@
   .photo img{display:block;width:100%;height:auto}
   .photos.bleed{margin-inline:-1.15rem}
   @media (max-width:380px){.photos.bleed{margin-inline:-0.85rem}}
+  .photos.small{max-width:60%;margin-inline:auto;margin-top:1.1rem}
+  /* hero number */
+  .hero{margin:1.4rem 0 .1rem;text-align:center}
+  .hero-label{margin:0;font-size:.6rem;font-weight:600;letter-spacing:.3em;text-transform:uppercase;color:var(--gold-deep)}
+  .hero-num{
+    margin:.2rem 0 0;font-family:"Cormorant Garamond",Georgia,serif;font-weight:600;
+    font-size:4.4rem;line-height:1;color:#22362a;font-variant-numeric:tabular-nums;
+    text-shadow:0 0 28px rgba(233,197,131,.6);
+  }
+  .hero-num.done{animation:heroPulse 1.3s cubic-bezier(.2,.9,.25,1)}
+  @keyframes heroPulse{0%{transform:scale(1)}32%{transform:scale(1.08)}100%{transform:scale(1)}}
+  .hero-foot{margin:.4rem 0 0;font-family:"Cormorant Garamond",Georgia,serif;font-style:italic;font-size:.98rem;color:#5c6d5f}
   @keyframes photoIn{from{opacity:0;transform:scale(.965);filter:blur(10px)}to{opacity:1;transform:none;filter:none}}
   .photo-hint{margin:.55rem 0 0;text-align:center;font-size:.62rem;letter-spacing:.14em;text-transform:uppercase;color:#9c8a6b}
 
@@ -436,7 +448,8 @@ const CONFIG = {
 
     { day: 25,
       text: "just 6 days till the perfect end of 2026 the end with my future wife and love of my life I am proud to be with you my baby😘❤️❤️",
-      photos: [],
+      hero: { label: "Starred messages", value: 169, foot: "your words, kept on purpose" },
+      photos: ["photos/day25.jpg"],
       animation: "snow" },
 
     { day: 26,
@@ -589,6 +602,7 @@ function openBox(box, tile){
 
   burst(box.animation || "sparkle");
   if(box.type === "counter") startCounter();
+  if(box.hero) startHero(box);
   wirePhotos();
   wireNotes(box.day);
 
@@ -627,9 +641,17 @@ function buildCard(box){
     html += '<p class="card-text">' + esc(box.text) + "</p>";
   }
 
+  if(box.hero){
+    html += '<div class="hero">' +
+              '<p class="hero-label">' + esc(box.hero.label) + "</p>" +
+              '<p class="hero-num" id="heroNum">0</p>' +
+              (box.hero.foot ? '<p class="hero-foot">' + esc(box.hero.foot) + "</p>" : "") +
+            "</div>";
+  }
+
   const photos = (box.photos || []).filter(Boolean);
   if(photos.length === 1){
-    html += '<div class="photos' + (box.bleed ? " bleed" : "") + '">' +
+    html += '<div class="photos' + (box.bleed ? " bleed" : "") + (box.photoSmall ? " small" : "") + '">' +
               '<figure class="photo" style="margin:0"><img src="' + esc(photos[0]) + '" alt=""></figure>' +
             "</div>" +
             '<p class="photo-hint">tap to enlarge</p>';
@@ -702,6 +724,21 @@ function startCounter(){
 }
 
 /* ---------------- photos / lightbox ---------------- */
+function startHero(box){
+  const el = $("#heroNum");
+  if(!el) return;
+  const target = Number(box.hero.value) || 0;
+  const dur = 1500, t0 = performance.now();
+  const ease = t => 1 - Math.pow(1 - t, 3);
+  const step = now => {
+    const p = Math.min(1, (now - t0) / dur);
+    el.textContent = Math.round(target * ease(p));
+    if(p < 1){ requestAnimationFrame(step); }
+    else { el.textContent = target; el.classList.add("done"); }
+  };
+  requestAnimationFrame(step);
+}
+
 function wirePhotos(){
   document.querySelectorAll(".photo img, .slide img").forEach(img => {
     img.addEventListener("click", () => {
