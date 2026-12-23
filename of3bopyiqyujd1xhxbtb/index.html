@@ -334,6 +334,27 @@
   .lightbox.show{opacity:1;pointer-events:auto}
   .lightbox img{max-width:100%;max-height:88dvh;border-radius:10px;box-shadow:0 30px 70px -30px #000}
 
+  /* the song inside a box */
+  .song{margin:1.15rem auto 0;display:flex;align-items:center;gap:.7rem;max-width:300px;padding:.55rem .8rem .55rem .55rem;
+        border:1px solid rgba(169,119,58,.28);border-radius:999px;background:rgba(255,255,255,.55);
+        box-shadow:0 12px 26px -20px rgba(90,60,20,.8),inset 0 1px 0 rgba(255,255,255,.7);
+        opacity:0;animation:up .8s ease .45s forwards}
+  .song audio{display:none}
+  .song-btn{flex:0 0 auto;width:2.45rem;height:2.45rem;border-radius:50%;border:1px solid rgba(169,119,58,.45);
+            background:linear-gradient(160deg,#fdf8ee,#efe2cb);color:var(--gold-deep);display:grid;place-items:center;
+            padding:0;cursor:pointer;transition:transform .2s,box-shadow .3s,color .3s}
+  .song-btn:hover{transform:scale(1.06);box-shadow:0 0 0 4px rgba(233,197,131,.28);color:#8a5c22}
+  .song-btn:focus-visible{outline:2px solid var(--gold-deep);outline-offset:3px}
+  .song-btn svg{width:15px;height:15px}
+  .song-btn .ic-pause{display:none}
+  .song-btn.playing .ic-play{display:none}
+  .song-btn.playing .ic-pause{display:block}
+  .song-btn.playing{box-shadow:0 0 0 4px rgba(233,197,131,.32)}
+  .song-meta{display:flex;flex-direction:column;line-height:1.22;text-align:start;min-width:0}
+  .song-title{font-family:"Cormorant Garamond",Georgia,serif;font-size:1.02rem;color:#5c4630;
+              white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .song-artist{font-size:.58rem;font-weight:600;letter-spacing:.24em;text-transform:uppercase;color:var(--gold-deep)}
+
   /* music */
   .music-dock{
     position:fixed;bottom:max(1rem,env(safe-area-inset-bottom));inset-inline-start:1rem;z-index:50;
@@ -377,7 +398,7 @@
   @media (prefers-reduced-motion:reduce){
     *,*::before,*::after{animation-duration:.001ms!important;animation-iteration-count:1!important;transition-duration:.001ms!important}
     .card{transform:none;filter:none}
-    .card-day,.card-rule,.card-text,.photos .photo,.counter,.notes{opacity:1}
+    .card-day,.card-rule,.card-text,.photos .photo,.counter,.notes,.song{opacity:1}
   }
 </style>
 </head>
@@ -491,7 +512,10 @@ const CONFIG = {
       type: "counter",
       photos: ["photos/day23-counter.jpg"],
       bleed: true,
-      animation: "sparkle" },
+      animation: "sparkle",
+      song: "audio/youm-matabelna.mp3",
+      songTitle: "Youm Matabelna",
+      songArtist: "Amr Diab" },
 
     { day: 24,
       text: "love your perfect smile my baby girl",
@@ -668,6 +692,7 @@ function openBox(box, tile){
   if(box.hero) startHero(box);
   wirePhotos();
   wireNotes(box.day);
+  if(box.song) wireSong();
   if(box.wall) startWall();
 
   if(first && tile) setTimeout(() => { markTileOpened(box.day); }, 300);
@@ -705,6 +730,20 @@ function buildCard(box){
             "</div>";
   }else if(box.text){
     html += '<p class="card-text">' + esc(box.text) + "</p>";
+  }
+
+  if(box.song){
+    html += '<div class="song">' +
+              '<button class="song-btn" id="songBtn" type="button" aria-label="Play the song">' +
+                '<svg class="ic-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.4v13.2L19 12z" fill="currentColor"/></svg>' +
+                '<svg class="ic-pause" viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="5.4" width="3.6" height="13.2" rx="1.1" fill="currentColor"/><rect x="13.4" y="5.4" width="3.6" height="13.2" rx="1.1" fill="currentColor"/></svg>' +
+              "</button>" +
+              '<div class="song-meta">' +
+                '<span class="song-title">' + esc(box.songTitle || "A song for you") + "</span>" +
+                (box.songArtist ? '<span class="song-artist">' + esc(box.songArtist) + "</span>" : "") +
+              "</div>" +
+              '<audio id="songAudio" src="' + esc(box.song) + '" preload="metadata"></audio>' +
+            "</div>";
   }
 
   if(box.hero){
@@ -764,6 +803,7 @@ function closeBox(){
   overlay.setAttribute("aria-hidden", "true");
   document.body.style.overflow = "";
   if(counterTimer){ clearInterval(counterTimer); counterTimer = null; }
+  const songEl = $("#songAudio"); if(songEl){ songEl.pause(); }
   if(wallTimer){ clearInterval(wallTimer); wallTimer = null; }
   currentDay = null;
   if(lastFocus && lastFocus.focus) lastFocus.focus({preventScroll:true});
@@ -848,6 +888,26 @@ $("#lightbox").addEventListener("click", () => {
   $("#lightbox").classList.remove("show");
   $("#lightbox").setAttribute("aria-hidden", "true");
 });
+
+/* ---------------- the song inside a box ---------------- */
+function wireSong(){
+  const btn = $("#songBtn"), audio = $("#songAudio");
+  if(!btn || !audio) return;
+  const paint = playing => {
+    btn.classList.toggle("playing", playing);
+    btn.setAttribute("aria-label", playing ? "Pause the song" : "Play the song");
+  };
+  btn.addEventListener("click", async () => {
+    if(audio.paused){
+      try{ await audio.play(); }catch(err){ paint(false); }
+    }else{
+      audio.pause();
+    }
+  });
+  audio.addEventListener("play", () => paint(true));
+  audio.addEventListener("pause", () => paint(false));
+  audio.addEventListener("ended", () => paint(false));
+}
 
 /* ---------------- notes (replies) ---------------- */
 function replyURL(day){ return CONFIG.replies.bucket + "/day-" + day; }
