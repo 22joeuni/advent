@@ -295,6 +295,21 @@
   .note .meta{margin-top:.25rem;font-size:.6rem;letter-spacing:.12em;text-transform:uppercase;color:#8a7a5c}
   .note-empty{margin:0;font-size:.72rem;color:#9c8a6b;text-align:center}
 
+  /* the wall (box 31) */
+  .wall{margin-top:1.5rem;padding-top:1.2rem;border-top:1px solid rgba(169,119,58,.22);opacity:0;animation:up .8s ease .38s forwards}
+  .wall h3{
+    margin:0;text-align:center;font-size:.66rem;font-weight:600;letter-spacing:.3em;
+    text-transform:uppercase;color:var(--gold-deep);
+  }
+  .wall-count{margin:.55rem 0 0;text-align:center;font-size:.6rem;letter-spacing:.16em;text-transform:uppercase;color:#a1906f}
+  .wall-list{list-style:none;margin:1rem 0 0;padding:0;display:grid;gap:.65rem}
+  .wall-item{
+    padding:.85rem .95rem;border-radius:12px;background:rgba(22,38,29,.05);
+    border:1px solid rgba(169,119,58,.18);animation:up .6s ease both;
+  }
+  .wall-item p{margin:0;font-family:"Cormorant Garamond",Georgia,serif;font-size:1.06rem;line-height:1.55;color:#22362a;white-space:pre-wrap;word-break:break-word}
+  .wall-item .meta{margin-top:.4rem;font-size:.6rem;letter-spacing:.12em;text-transform:uppercase;color:#8a7a5c}
+
   .close{
     position:absolute;top:.55rem;inset-inline-end:.55rem;width:34px;height:34px;border-radius:50%;
     border:1px solid rgba(169,119,58,.3);background:rgba(255,253,248,.7);color:#6b5a3f;
@@ -525,6 +540,7 @@ const CONFIG = {
     { day: 31,
       text: "dont stay with me in 2027 stay with me forever another year is just another step of getting more close ,of getting more clingy & obsessed thank you for finishing that year with me and starting this year with me Im the luckiest my sweet baby😘😘😘❤️",
       photos: [],
+      wall: true,
       animation: "sparkle" }
   ]
 };
@@ -651,6 +667,7 @@ function openBox(box, tile){
   if(box.hero) startHero(box);
   wirePhotos();
   wireNotes(box.day);
+  if(box.wall) startWall();
 
   if(first && tile) setTimeout(() => { markTileOpened(box.day); }, 300);
 }
@@ -718,6 +735,14 @@ function buildCard(box){
     html += '<div class="text-only-foot"><i></i><b></b><i></i></div>';
   }
 
+  if(box.wall){
+    html += '<section class="wall">' +
+              "<h3>The wall</h3>" +
+              '<p class="wall-count" id="wallCount">Loading…</p>' +
+              '<ul class="wall-list" id="wallList"></ul>' +
+            "</section>";
+  }
+
   html += '<section class="notes">' +
             "<h3>Leave Youssef a message</h3>" +
             '<form class="note-form" id="noteForm">' +
@@ -726,7 +751,7 @@ function buildCard(box){
               '<p class="note-status" id="noteStatus" role="status"></p>' +
               "<button type=\"submit\">Send</button>" +
             "</form>" +
-            '<ul class="note-list" id="noteList"><li class="note-empty">Loading…</li></ul>' +
+            (box.wall ? "" : '<ul class="note-list" id="noteList"><li class="note-empty">Loading…</li></ul>') +
           "</section>";
   return html;
 }
@@ -738,6 +763,7 @@ function closeBox(){
   overlay.setAttribute("aria-hidden", "true");
   document.body.style.overflow = "";
   if(counterTimer){ clearInterval(counterTimer); counterTimer = null; }
+  if(wallTimer){ clearInterval(wallTimer); wallTimer = null; }
   currentDay = null;
   if(lastFocus && lastFocus.focus) lastFocus.focus({preventScroll:true});
 }
@@ -865,7 +891,7 @@ function renderNotes(listEl, arr){
 function wireNotes(day){
   const form = $("#noteForm"), status = $("#noteStatus"), listEl = $("#noteList");
   if(!form) return;
-  loadNotes(day, listEl);
+  if(listEl) loadNotes(day, listEl);
 
   form.addEventListener("submit", async e => {
     e.preventDefault();
@@ -896,7 +922,8 @@ function wireNotes(day){
       if(!w.ok) throw new Error("HTTP " + w.status);
 
       form.reset();
-      renderNotes(listEl, arr);
+      if(listEl) renderNotes(listEl, arr);
+      if($("#wallList")) refreshWall();
       status.textContent = "Saved ♥";
       setTimeout(() => { if(status.textContent === "Saved ♥") status.textContent = ""; }, 2500);
     }catch(err){
@@ -906,6 +933,66 @@ function wireNotes(day){
       btn.disabled = false;
     }
   });
+}
+
+/* ---------------- the wall (box 31) ---------------- */
+let wallTimer = null;
+
+async function fetchAllNotes(){
+  const days = CONFIG.boxes.map(b => b.day);
+  const parts = await Promise.all(days.map(async d => {
+    try{
+      const arr = await fetchNotes(d);
+      return arr.filter(n => n && typeof n === "object" && n.text)
+                .map(n => ({ name: n.name, text: n.text, at: n.at, day: d }));
+    }catch(e){ return []; }
+  }));
+  const all = parts.flat();
+  all.sort((a, b) => new Date(a.at || 0) - new Date(b.at || 0));
+  return all;
+}
+
+function stampOf(iso){
+  const d = iso ? new Date(iso) : null;
+  if(!d || isNaN(d)) return "";
+  return d.toLocaleDateString(undefined, { month: "short", day: "numeric" }) + ", " +
+         d.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
+}
+
+function renderWall(all){
+  const list = $("#wallList"), count = $("#wallCount");
+  if(!list) return;
+  if(!all.length){
+    list.innerHTML = "";
+    if(count) count.textContent = "No messages yet";
+    return;
+  }
+  if(count) count.textContent = all.length === 1 ? "1 message so far" : all.length + " messages so far";
+  list.innerHTML = all.map((n, i) => {
+    const who = n.name ? esc(String(n.name).slice(0, 40)) : "Someone";
+    const when = stampOf(n.at);
+    return '<li class="wall-item" style="animation-delay:' + Math.min(i * 55, 500) + 'ms">' +
+             "<p>" + esc(String(n.text).slice(0, 600)) + "</p>" +
+             '<div class="meta">' + who + (when ? " &middot; " + when : "") + "</div>" +
+           "</li>";
+  }).join("");
+}
+
+async function refreshWall(){
+  const list = $("#wallList");
+  if(!list) return;
+  try{
+    renderWall(await fetchAllNotes());
+  }catch(err){
+    list.innerHTML = '<li class="note-empty">Messages are unavailable right now.</li>';
+    const c = $("#wallCount"); if(c) c.textContent = "";
+  }
+}
+
+function startWall(){
+  refreshWall();
+  if(wallTimer) clearInterval(wallTimer);
+  wallTimer = setInterval(refreshWall, 45000);
 }
 
 /* ---------------- opening animation ---------------- */
