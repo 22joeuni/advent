@@ -548,6 +548,7 @@ const CONFIG = {
 
 const YEAR = 2026, MONTH = 11;         /* December */
 const OPEN_HOUR = 23, OPEN_MIN = 59;   /* each box opens at 23:59 */
+const EARLY_OPEN = [23];               /* days opened ahead of their 23:59 unlock */
 const STORE_KEY = "ten-nights-2026:opened";
 
 const $ = (s, r) => (r || document).querySelector(s);
@@ -577,7 +578,7 @@ const grid = $("#grid");
 const tiles = new Map();
 
 function stateFor(day){
-  if(now() < openTimeFor(day)) return "locked";
+  if(!EARLY_OPEN.includes(day) && now() < openTimeFor(day)) return "locked";
   return opened.has(day) ? "opened" : "open";
 }
 
@@ -626,7 +627,7 @@ function render(){
 }
 
 function updateProgress(){
-  const n = CONFIG.boxes.filter(b => opened.has(b.day) && now() >= openTimeFor(b.day)).length;
+  const n = CONFIG.boxes.filter(b => opened.has(b.day) && (EARLY_OPEN.includes(b.day) || now() >= openTimeFor(b.day))).length;
   $("#openedCount").textContent = n;
   $("#barFill").style.width = (n / CONFIG.boxes.length * 100) + "%";
 }
