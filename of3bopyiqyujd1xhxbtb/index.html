@@ -355,6 +355,22 @@
               white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .song-artist{font-size:.58rem;font-weight:600;letter-spacing:.24em;text-transform:uppercase;color:var(--gold-deep)}
 
+  /* the film inside a box */
+  .film{margin:1.2rem auto 0;max-width:330px;opacity:0;animation:up .8s ease .45s forwards}
+  .film-frame{position:relative;border-radius:14px;overflow:hidden;background:#05100b;
+              border:1px solid rgba(169,119,58,.35);
+              box-shadow:0 18px 40px -24px rgba(40,20,5,.9),inset 0 1px 0 rgba(255,255,255,.22)}
+  .film video{display:block;width:100%;height:auto;background:#05100b}
+  .film-play{position:absolute;inset:0;display:grid;place-items:center;padding:0;border:0;cursor:pointer;
+             background:radial-gradient(58% 44% at 50% 50%,rgba(5,16,11,.30),rgba(5,16,11,.62));
+             transition:opacity .35s}
+  .film-play span{width:62px;height:62px;border-radius:50%;display:grid;place-items:center;
+             border:1px solid rgba(233,197,131,.55);background:rgba(10,26,19,.72);color:var(--gold);
+             box-shadow:0 0 0 10px rgba(233,197,131,.10),0 18px 40px -20px #000}
+  .film-play svg{width:26px;height:26px;margin-inline-start:3px}
+  .film-play[hidden]{display:none}
+  .film-note{margin:.55rem 0 0;text-align:center;font-size:.6rem;letter-spacing:.16em;text-transform:uppercase;color:#a1906f}
+
   /* music */
   .music-dock{
     position:fixed;bottom:max(1rem,env(safe-area-inset-bottom));inset-inline-start:1rem;z-index:50;
@@ -398,7 +414,7 @@
   @media (prefers-reduced-motion:reduce){
     *,*::before,*::after{animation-duration:.001ms!important;animation-iteration-count:1!important;transition-duration:.001ms!important}
     .card{transform:none;filter:none}
-    .card-day,.card-rule,.card-text,.photos .photo,.counter,.notes,.song{opacity:1}
+    .card-day,.card-rule,.card-text,.photos .photo,.counter,.notes,.song,.film{opacity:1}
   }
 </style>
 </head>
@@ -565,6 +581,10 @@ const CONFIG = {
       text: "dont stay with me in 2027 stay with me forever another year is just another step of getting more close ,of getting more clingy & obsessed thank you for finishing that year with me and starting this year with me Im the luckiest my sweet baby😘😘😘❤️",
       photos: [],
       wall: true,
+      /* the year-rewind film, tap to play (never autoplays) */
+      video: "../video/rewind-2026.mp4",
+      videoPoster: "../video/rewind-2026.jpg",
+      videoNote: "tap to play \u00b7 3 min 33",
       animation: "sparkle" }
   ]
 };
@@ -693,6 +713,7 @@ function openBox(box, tile){
   wirePhotos();
   wireNotes(box.day);
   if(box.song) wireSong();
+  if(box.video) wireFilm();
   if(box.wall) startWall();
 
   if(first && tile) setTimeout(() => { markTileOpened(box.day); }, 300);
@@ -730,6 +751,20 @@ function buildCard(box){
             "</div>";
   }else if(box.text){
     html += '<p class="card-text">' + esc(box.text) + "</p>";
+  }
+
+  if(box.video){
+    html += '<div class="film">' +
+              '<div class="film-frame">' +
+                '<video id="filmVideo" controls playsinline webkit-playsinline preload="none"' +
+                  (box.videoPoster ? ' poster="' + esc(box.videoPoster) + '"' : "") +
+                  ' src="' + esc(box.video) + '"></video>' +
+                '<button class="film-play" id="filmPlay" type="button" aria-label="Play the film">' +
+                  '<span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6.2v11.6L18.6 12z" fill="currentColor"/></svg></span>' +
+                '</button>' +
+              '</div>' +
+              (box.videoNote ? '<p class="film-note">' + esc(box.videoNote) + "</p>" : "") +
+            "</div>";
   }
 
   if(box.song){
@@ -804,6 +839,7 @@ function closeBox(){
   document.body.style.overflow = "";
   if(counterTimer){ clearInterval(counterTimer); counterTimer = null; }
   const songEl = $("#songAudio"); if(songEl){ songEl.pause(); }
+  const filmEl = $("#filmVideo"); if(filmEl){ filmEl.pause(); }
   if(wallTimer){ clearInterval(wallTimer); wallTimer = null; }
   currentDay = null;
   if(lastFocus && lastFocus.focus) lastFocus.focus({preventScroll:true});
@@ -907,6 +943,18 @@ function wireSong(){
   audio.addEventListener("play", () => paint(true));
   audio.addEventListener("pause", () => paint(false));
   audio.addEventListener("ended", () => paint(false));
+}
+
+/* ---------------- the film inside a box ---------------- */
+function wireFilm(){
+  const v = $("#filmVideo"), btn = $("#filmPlay");
+  if(!v || !btn) return;
+  btn.addEventListener("click", () => {
+    const p = v.play();
+    if(p && p.catch) p.catch(() => {});
+  });
+  v.addEventListener("play", () => { btn.hidden = true; });
+  v.addEventListener("ended", () => { btn.hidden = false; });
 }
 
 /* ---------------- notes (replies) ---------------- */
