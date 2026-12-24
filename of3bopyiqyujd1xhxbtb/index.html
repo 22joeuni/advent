@@ -295,6 +295,27 @@
   .note .meta{margin-top:.25rem;font-size:.6rem;letter-spacing:.12em;text-transform:uppercase;color:#8a7a5c}
   .note-empty{margin:0;font-size:.72rem;color:#9c8a6b;text-align:center}
 
+  /* photo on a note */
+  .note-attach-row{display:flex;align-items:center;gap:.6rem;flex-wrap:wrap}
+  .note-form .note-attach{
+    display:inline-flex;align-items:center;gap:.45rem;padding:.5rem .85rem;border-radius:10px;cursor:pointer;
+    border:1px dashed rgba(169,119,58,.55);background:rgba(255,253,248,.75);
+    font-size:.74rem;letter-spacing:.05em;color:#8a7a5c;transition:border-color .25s,color .25s;
+  }
+  .note-form .note-attach:hover{border-color:rgba(169,119,58,.9);color:#6f5f42}
+  .note-form .note-attach input{display:none}
+  .note-thumb{width:46px;height:46px;border-radius:9px;object-fit:cover;border:1px solid rgba(169,119,58,.4);display:none}
+  .note-thumb.on{display:block}
+  .note-form .note-thumb-x{
+    justify-self:auto;padding:.25rem .1rem;border:0;border-radius:0;background:none;box-shadow:none;
+    font-size:.66rem;font-weight:600;letter-spacing:.08em;color:#a33c31;text-transform:uppercase;cursor:pointer;
+  }
+  .note-photo,.wall-photo{
+    display:none;width:100%;max-width:230px;margin-top:.55rem;border-radius:10px;
+    border:1px solid rgba(169,119,58,.3);cursor:zoom-in;
+  }
+  .note-photo.on,.wall-photo.on{display:block}
+
   /* the wall (box 31) */
   .wall{margin-top:1.5rem;padding-top:1.2rem;border-top:1px solid rgba(169,119,58,.22);opacity:0;animation:up .8s ease .38s forwards}
   .wall h3{
@@ -827,6 +848,14 @@ function buildCard(box){
             '<form class="note-form" id="noteForm">' +
               '<input class="note-name" maxlength="40" placeholder="Your name" autocomplete="name">' +
               '<textarea class="note-text" maxlength="600" rows="3" placeholder="Write something…" required></textarea>' +
+              '<div class="note-attach-row">' +
+                '<label class="note-attach">' +
+                  '<input class="note-photo-input" type="file" accept="image/*">' +
+                  '<span>Add a photo</span>' +
+                '</label>' +
+                '<img class="note-thumb" id="noteThumb" alt="">' +
+                '<button type="button" class="note-thumb-x" id="noteThumbX" hidden>Remove</button>' +
+              '</div>' +
               '<p class="note-status" id="noteStatus" role="status"></p>' +
               "<button type=\"submit\">Send</button>" +
             "</form>" +
@@ -929,6 +958,16 @@ $("#lightbox").addEventListener("click", () => {
   $("#lightbox").setAttribute("aria-hidden", "true");
 });
 
+/* tapping a photo attached to a message opens it full size */
+document.addEventListener("click", e => {
+  const img = e.target && e.target.closest ? e.target.closest("img[data-photo]") : null;
+  if(!img || !img.getAttribute("src")) return;
+  e.preventDefault();
+  $("#lightboxImg").src = img.getAttribute("src");
+  $("#lightbox").classList.add("show");
+  $("#lightbox").setAttribute("aria-hidden", "false");
+});
+
 /* ---------------- the song inside a box ---------------- */
 function wireSong(){
   const btn = $("#songBtn"), audio = $("#songAudio");
@@ -959,6 +998,81 @@ function wireFilm(){
   });
   v.addEventListener("play", () => { btn.hidden = true; });
   v.addEventListener("ended", () => { btn.hidden = false; });
+}
+
+/* ---------------- photos on notes ---------------- */
+function randHex(bytes){
+  const a = new Uint8Array(bytes);
+  if(window.crypto && crypto.getRandomValues){ crypto.getRandomValues(a); }
+  else { for(let i = 0; i < a.length; i++) a[i] = Math.floor(Math.random() * 256); }
+  return Array.prototype.map.call(a, b => ("0" + b.toString(16)).slice(-2)).join("");
+}
+
+function photoURL(key){ return CONFIG.replies.bucket + "/" + key; }
+const photoBlobs = new Map();
+
+function photoTag(key, cls){
+  if(!key) return "";
+  return '<img class="' + cls + '" data-photo="' + esc(String(key)) + '" alt="" decoding="async">';
+}
+
+function imageFromFile(file){
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => { URL.revokeObjectURL(url); resolve(img); };
+    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error("unreadable image")); };
+    img.src = url;
+  });
+}
+
+/* shrink to a phone-friendly JPEG so the upload is quick and the store stays small */
+async function shrinkPhoto(file){
+  const img = await imageFromFile(file);
+  const max = 1500;
+  const iw = img.naturalWidth || img.width, ih = img.naturalHeight || img.height;
+  const scale = Math.min(1, max / Math.max(iw, ih));
+  const w = Math.max(1, Math.round(iw * scale)), h = Math.max(1, Math.round(ih * scale));
+  const canvas = document.createElement("canvas");
+  canvas.width = w; canvas.height = h;
+  canvas.getContext("2d").drawImage(img, 0, 0, w, h);
+  let q = 0.82;
+  let blob = await new Promise(r => canvas.toBlob(r, "image/jpeg", q));
+  while(blob && blob.size > 420000 && q > 0.45){
+    q -= 0.1;
+    blob = await new Promise(r => canvas.toBlob(r, "image/jpeg", q));
+  }
+  if(!blob) throw new Error("could not encode photo");
+  return blob;
+}
+
+async function uploadPhoto(blob){
+  const key = "p-" + randHex(20);
+  const res = await fetch(photoURL(key), { method: "PUT", headers: { "Content-Type": "image/jpeg" }, body: blob });
+  if(!res.ok) throw new Error("HTTP " + res.status);
+  photoBlobs.set(key, URL.createObjectURL(blob));
+  return key;
+}
+
+async function hydratePhotos(root){
+  if(!root) return;
+  const imgs = root.querySelectorAll("img[data-photo]");
+  for(const el of imgs){
+    const key = el.getAttribute("data-photo");
+    if(!key || el.dataset.ready === "1") continue;
+    try{
+      let url = photoBlobs.get(key);
+      if(!url){
+        const res = await fetch(photoURL(key), { cache: "no-store" });
+        if(!res.ok) throw new Error("HTTP " + res.status);
+        url = URL.createObjectURL(await res.blob());
+        photoBlobs.set(key, url);
+      }
+      el.src = url;
+      el.dataset.ready = "1";
+      el.classList.add("on");
+    }catch(err){ el.remove(); }
+  }
 }
 
 /* ---------------- notes (replies) ---------------- */
@@ -997,14 +1111,49 @@ function renderNotes(listEl, arr){
     const stamp = when && !isNaN(when) ? when.toLocaleDateString(undefined, { month: "short", day: "numeric" }) : "";
     const who = (n && n.name ? esc(String(n.name).slice(0, 40)) : "Someone");
     const txt = esc(String((n && n.text) || "").slice(0, 600));
-    return '<li class="note"><p>' + txt + '</p><div class="meta">' + who + (stamp ? " · " + stamp : "") + "</div></li>";
+    return '<li class="note"><p>' + txt + '</p>' + photoTag(n && n.photo, "note-photo") +
+           '<div class="meta">' + who + (stamp ? " · " + stamp : "") + "</div></li>";
   }).join("");
+  hydratePhotos(listEl);
 }
 
 function wireNotes(day){
   const form = $("#noteForm"), status = $("#noteStatus"), listEl = $("#noteList");
   if(!form) return;
   if(listEl) loadNotes(day, listEl);
+
+  const photoInput = form.querySelector(".note-photo-input");
+  const thumb = form.querySelector(".note-thumb");
+  const thumbX = form.querySelector(".note-thumb-x");
+  let pickedPhoto = null;
+
+  function clearPhotoPick(){
+    pickedPhoto = null;
+    if(photoInput) photoInput.value = "";
+    if(thumb){ thumb.classList.remove("on"); thumb.removeAttribute("src"); }
+    if(thumbX) thumbX.hidden = true;
+  }
+
+  if(photoInput){
+    photoInput.addEventListener("change", async () => {
+      const file = photoInput.files && photoInput.files[0];
+      if(!file) return;
+      status.classList.remove("err");
+      status.textContent = "Preparing photo…";
+      try{
+        const blob = await shrinkPhoto(file);
+        pickedPhoto = blob;
+        if(thumb){ thumb.src = URL.createObjectURL(blob); thumb.classList.add("on"); }
+        if(thumbX) thumbX.hidden = false;
+        status.textContent = "";
+      }catch(err){
+        clearPhotoPick();
+        status.textContent = "That photo couldn't be read — try another one.";
+        status.classList.add("err");
+      }
+    });
+  }
+  if(thumbX) thumbX.addEventListener("click", () => { clearPhotoPick(); status.textContent = ""; });
 
   form.addEventListener("submit", async e => {
     e.preventDefault();
@@ -1013,20 +1162,27 @@ function wireNotes(day){
     const text = textEl.value.trim();
     if(!text){ textEl.focus(); return; }
 
-    const btn = form.querySelector("button");
+    const btn = form.querySelector('button[type="submit"]');
     btn.disabled = true;
-    status.textContent = "Sending…";
     status.classList.remove("err");
+    status.textContent = pickedPhoto ? "Uploading photo…" : "Sending…";
 
-    const entry = { name: nameEl.value.trim().slice(0, 40), text: text.slice(0, 600), at: new Date().toISOString() };
+    const entry = { id: randHex(6), name: nameEl.value.trim().slice(0, 40), text: text.slice(0, 600), at: new Date().toISOString() };
+    let photoFailed = false;
+
+    if(pickedPhoto){
+      try{ entry.photo = await uploadPhoto(pickedPhoto); }
+      catch(err){ photoFailed = true; }
+    }
 
     try{
       let arr = [];
-      try{ arr = await fetchNotes(day); }catch(e){ arr = []; }
+      try{ arr = await fetchNotes(day); }catch(err){ arr = []; }
 
       arr.push(entry);
       if(arr.length > 200) arr = arr.slice(-200);
 
+      status.textContent = "Sending…";
       const w = await fetch(fresh(replyURL(day)), {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
@@ -1035,9 +1191,10 @@ function wireNotes(day){
       if(!w.ok) throw new Error("HTTP " + w.status);
 
       form.reset();
+      clearPhotoPick();
       if(listEl) renderNotes(listEl, arr);
       if($("#wallList")) refreshWall();
-      status.textContent = "Saved ♥";
+      status.textContent = photoFailed ? "Saved — but the photo didn't upload." : "Saved ♥";
       setTimeout(() => { if(status.textContent === "Saved ♥") status.textContent = ""; }, 2500);
     }catch(err){
       status.textContent = "Couldn't send — try again.";
@@ -1057,7 +1214,7 @@ async function fetchAllNotes(){
     try{
       const arr = await fetchNotes(d);
       return arr.filter(n => n && typeof n === "object" && n.text)
-                .map(n => ({ name: n.name, text: n.text, at: n.at, day: d }));
+                .map(n => ({ name: n.name, text: n.text, at: n.at, photo: n.photo, day: d }));
     }catch(e){ return []; }
   }));
   const all = parts.flat();
@@ -1086,9 +1243,11 @@ function renderWall(all){
     const when = stampOf(n.at);
     return '<li class="wall-item" style="animation-delay:' + Math.min(i * 55, 500) + 'ms">' +
              "<p>" + esc(String(n.text).slice(0, 600)) + "</p>" +
+             photoTag(n.photo, "wall-photo") +
              '<div class="meta">' + who + (when ? " &middot; " + when : "") + "</div>" +
            "</li>";
   }).join("");
+  hydratePhotos(list);
 }
 
 async function refreshWall(){
