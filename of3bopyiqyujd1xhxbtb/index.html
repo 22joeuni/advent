@@ -330,6 +330,40 @@
   }
   .wall-item p{margin:0;font-family:"Cormorant Garamond",Georgia,serif;font-size:1.06rem;line-height:1.55;color:#22362a;white-space:pre-wrap;word-break:break-word}
   .wall-item .meta{margin-top:.4rem;font-size:.6rem;letter-spacing:.12em;text-transform:uppercase;color:#8a7a5c}
+  /* replies under a wall message */
+  .wall-replies{list-style:none;margin:.55rem 0 0;padding:0 0 0 .8rem;display:grid;gap:.4rem;
+    border-inline-start:2px solid rgba(196,69,58,.32)}
+  .wall-replies:empty{display:none}
+  .wall-reply{padding:.45rem .65rem;border-radius:10px;background:rgba(22,38,29,.05);border:1px solid rgba(169,119,58,.14)}
+  .wall-reply p{margin:0;font-family:"Cormorant Garamond",Georgia,serif;font-size:.98rem;line-height:1.45;color:#22362a;white-space:pre-wrap;word-break:break-word}
+  .wall-reply .meta{margin-top:.2rem;font-size:.55rem;letter-spacing:.12em;text-transform:uppercase;color:#8a7a5c}
+  .wall-reply-toggle{
+    display:inline-flex;align-items:center;margin-top:.6rem;padding:.3rem .8rem;border-radius:999px;cursor:pointer;
+    border:1px solid rgba(169,119,58,.4);background:rgba(255,253,248,.65);color:#8a6a3c;
+    font:inherit;font-size:.58rem;font-weight:600;letter-spacing:.16em;text-transform:uppercase;
+    transition:border-color .25s,color .25s,background .25s;
+  }
+  .wall-reply-toggle:hover{border-color:rgba(169,119,58,.85);color:#6f5f42;background:#fffdf8}
+  .wall-reply-form{display:grid;gap:.4rem;margin-top:.6rem}
+  .wall-reply-form[hidden]{display:none}
+  .wall-reply-form input,.wall-reply-form textarea{
+    width:100%;padding:.55rem .7rem;border-radius:9px;font:inherit;font-size:.86rem;color:#22362a;
+    background:#fffdf8;border:1px solid rgba(169,119,58,.28);resize:vertical;
+  }
+  .wall-reply-form textarea{min-height:54px}
+  .wall-reply-form input::placeholder,.wall-reply-form textarea::placeholder{color:#a99e88}
+  .wall-reply-form input:focus,.wall-reply-form textarea:focus{outline:none;border-color:rgba(169,119,58,.7);box-shadow:0 0 0 3px rgba(233,197,131,.25)}
+  .wall-reply-foot{display:flex;align-items:center;gap:.5rem}
+  .wall-reply-status{margin:0;flex:1;min-height:1em;font-size:.66rem;color:#8a7a5c}
+  .wall-reply-status.err{color:#a33c31}
+  .wall-reply-form button{
+    padding:.42rem 1.05rem;border-radius:999px;border:1px solid rgba(169,119,58,.55);
+    background:linear-gradient(180deg,#b8894a,#9a6a33);color:#fff8ea;font:inherit;font-size:.66rem;font-weight:600;
+    letter-spacing:.1em;text-transform:uppercase;cursor:pointer;transition:transform .25s,filter .25s;
+  }
+  .wall-reply-form button:hover{filter:brightness(1.08)}
+  .wall-reply-form button:active{transform:scale(.97)}
+  .wall-reply-form button[disabled]{opacity:.55;cursor:default}
 
   .close{
     position:absolute;top:.55rem;inset-inline-end:.55rem;width:34px;height:34px;border-radius:50%;
@@ -569,9 +603,6 @@ const CONFIG = {
       text: "just 6 days till the perfect end of 2026 the end with my future wife and love of my life I am proud to be with you my baby😘❤️❤️",
       hero: { label: "Starred messages", value: 169, foot: "your words, kept on purpose" },
       photos: ["photos/day25.jpg"],
-      song: "../audio/rewind-voice-edit.mp3",
-      songTitle: "my achievements",
-      songArtist: "My baby girl",
       animation: "snow" },
 
     { day: 26,
@@ -593,7 +624,7 @@ const CONFIG = {
 
     { day: 29,
       text: "Until the stars burn out, until the worlds wear away, until the planets collide, and the suns fade away, until the moon goes out, and the seas and rivers dry up, until I grow old and my memories fade away, until my tongue cannot utter your name, until my heart beats for the last time... Only then, perhaps, I would stop loving you. Perhaps.",
-      photos: ["photos/day29.jpg"],
+      photos: [],
       animation: "stars" },
 
     { day: 30,
@@ -1210,6 +1241,7 @@ function wireNotes(day){
 
 /* ---------------- the wall (box 31) ---------------- */
 let wallTimer = null;
+let wallDraft = null;   /* the reply form that is open, so a refresh keeps it */
 
 async function fetchAllNotes(){
   const days = CONFIG.boxes.map(b => b.day);
@@ -1217,7 +1249,7 @@ async function fetchAllNotes(){
     try{
       const arr = await fetchNotes(d);
       return arr.filter(n => n && typeof n === "object" && n.text)
-                .map(n => ({ name: n.name, text: n.text, at: n.at, photo: n.photo, day: d }));
+                .map(n => ({ id: n.id, name: n.name, text: n.text, at: n.at, photo: n.photo, day: d }));
     }catch(e){ return []; }
   }));
   const all = parts.flat();
@@ -1232,7 +1264,55 @@ function stampOf(iso){
          d.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
 }
 
-function renderWall(all){
+/* replies live in their own key in the same store, each tied to one message */
+const WALL_REPLY_KEY = "wall-replies";
+const WALL_REPLY_MAX = 300;
+
+function wallReplyURL(){ return CONFIG.replies.bucket + "/" + WALL_REPLY_KEY; }
+
+/* a message's key: its own id when it has one, otherwise the day plus when it was written */
+function wallKeyOf(n){
+  const base = n && n.id ? "id:" + String(n.id)
+                         : "at:" + String((n && n.at) || "") + "|" + String((n && n.name) || "");
+  return "d" + String((n && n.day) || "") + "|" + base;
+}
+
+async function fetchWallReplies(){
+  const r = await fetch(fresh(wallReplyURL()), { cache: "no-store" });
+  if(!r.ok) throw new Error("HTTP " + r.status);
+  const txt = await r.text();
+  let arr = [];
+  try{ arr = JSON.parse(txt); }catch(e){ arr = []; }
+  if(!Array.isArray(arr)) return [];
+  return arr.filter(r2 => r2 && typeof r2 === "object" && r2.k && r2.text);
+}
+
+async function sendWallReply(key, name, text){
+  let arr = [];
+  try{ arr = await fetchWallReplies(); }catch(e){ arr = []; }
+  arr.push({ id: randHex(6), k: String(key).slice(0, 120), name: name, text: text, at: new Date().toISOString() });
+  if(arr.length > WALL_REPLY_MAX) arr = arr.slice(-WALL_REPLY_MAX);
+  const res = await fetch(fresh(wallReplyURL()), {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(arr)
+  });
+  if(!res.ok) throw new Error("HTTP " + res.status);
+  return arr;
+}
+
+function replyListHTML(key, byKey){
+  const mine = (byKey.get(key) || []).slice()
+    .sort((a, b) => new Date(a.at || 0) - new Date(b.at || 0));
+  return mine.map(r => {
+    const who = r.name ? esc(String(r.name).slice(0, 40)) : "Someone";
+    const when = stampOf(r.at);
+    return '<li class="wall-reply"><p>' + esc(String(r.text).slice(0, 400)) + "</p>" +
+           '<div class="meta">' + who + (when ? " &middot; " + when : "") + "</div></li>";
+  }).join("");
+}
+
+function renderWall(all, replies){
   const list = $("#wallList"), count = $("#wallCount");
   if(!list) return;
   if(!all.length){
@@ -1241,13 +1321,33 @@ function renderWall(all){
     return;
   }
   if(count) count.textContent = all.length === 1 ? "1 message so far" : all.length + " messages so far";
+
+  const byKey = new Map();
+  (replies || []).forEach(r => {
+    const k = String(r.k);
+    if(!byKey.has(k)) byKey.set(k, []);
+    byKey.get(k).push(r);
+  });
+
   list.innerHTML = all.map((n, i) => {
     const who = n.name ? esc(String(n.name).slice(0, 40)) : "Someone";
     const when = stampOf(n.at);
-    return '<li class="wall-item" style="animation-delay:' + Math.min(i * 55, 500) + 'ms">' +
+    const key = wallKeyOf(n);
+    const open = !!(wallDraft && wallDraft.key === key);
+    return '<li class="wall-item" data-key="' + esc(key) + '" style="animation-delay:' + Math.min(i * 55, 500) + 'ms">' +
              "<p>" + esc(String(n.text).slice(0, 600)) + "</p>" +
              photoTag(n.photo, "wall-photo") +
              '<div class="meta">' + who + (when ? " &middot; " + when : "") + "</div>" +
+             '<ul class="wall-replies">' + replyListHTML(key, byKey) + "</ul>" +
+             '<button type="button" class="wall-reply-toggle" data-key="' + esc(key) + '">Reply</button>' +
+             '<form class="wall-reply-form" data-key="' + esc(key) + '"' + (open ? "" : " hidden") + ">" +
+               '<input class="wall-reply-name" maxlength="40" placeholder="Your name" autocomplete="name" value="' +
+                 (open ? esc(wallDraft.name) : "") + '">' +
+               '<textarea class="wall-reply-text" maxlength="400" rows="2" placeholder="Write a reply…" required>' +
+                 (open ? esc(wallDraft.text) : "") + "</textarea>" +
+               '<div class="wall-reply-foot"><p class="wall-reply-status" role="status"></p>' +
+               '<button type="submit">Send</button></div>' +
+             "</form>" +
            "</li>";
   }).join("");
   hydratePhotos(list);
@@ -1257,14 +1357,73 @@ async function refreshWall(){
   const list = $("#wallList");
   if(!list) return;
   try{
-    renderWall(await fetchAllNotes());
+    const all = await fetchAllNotes();
+    const replies = await fetchWallReplies().catch(() => []);
+    renderWall(all, replies);
   }catch(err){
     list.innerHTML = '<li class="note-empty">Messages are unavailable right now.</li>';
     const c = $("#wallCount"); if(c) c.textContent = "";
   }
 }
 
+function wireWallReplies(){
+  const list = $("#wallList");
+  if(!list || list.dataset.wired === "1") return;
+  list.dataset.wired = "1";
+
+  list.addEventListener("click", e => {
+    const btn = e.target.closest(".wall-reply-toggle");
+    if(!btn) return;
+    const item = btn.closest(".wall-item");
+    const form = item && item.querySelector(".wall-reply-form");
+    if(!form) return;
+    const wasOpen = !form.hidden;
+    list.querySelectorAll(".wall-reply-form").forEach(f => { f.hidden = true; });
+    if(wasOpen){ wallDraft = null; return; }
+    form.hidden = false;
+    wallDraft = { key: btn.getAttribute("data-key"), name: "", text: "" };
+    const nameEl = form.querySelector(".wall-reply-name");
+    if(nameEl) nameEl.focus({ preventScroll: true });
+  });
+
+  list.addEventListener("input", e => {
+    const form = e.target.closest && e.target.closest(".wall-reply-form");
+    if(!form || !wallDraft) return;
+    const nameEl = form.querySelector(".wall-reply-name");
+    const textEl = form.querySelector(".wall-reply-text");
+    wallDraft.name = nameEl ? nameEl.value : "";
+    wallDraft.text = textEl ? textEl.value : "";
+  });
+
+  list.addEventListener("submit", async e => {
+    const form = e.target.closest && e.target.closest(".wall-reply-form");
+    if(!form) return;
+    e.preventDefault();
+    const key = form.getAttribute("data-key");
+    const nameEl = form.querySelector(".wall-reply-name");
+    const textEl = form.querySelector(".wall-reply-text");
+    const status = form.querySelector(".wall-reply-status");
+    const btn = form.querySelector('button[type="submit"]');
+    const text = (textEl ? textEl.value : "").trim().slice(0, 400);
+    if(!text){ if(textEl) textEl.focus(); return; }
+    const name = (nameEl ? nameEl.value : "").trim().slice(0, 40);
+
+    if(btn) btn.disabled = true;
+    if(status){ status.classList.remove("err"); status.textContent = "Sending…"; }
+    try{
+      await sendWallReply(key, name, text);
+      wallDraft = null;
+      await refreshWall();
+    }catch(err){
+      if(status){ status.textContent = "Couldn't send — try again."; status.classList.add("err"); }
+      if(btn) btn.disabled = false;
+    }
+  });
+}
+
 function startWall(){
+  wallDraft = null;
+  wireWallReplies();
   refreshWall();
   if(wallTimer) clearInterval(wallTimer);
   wallTimer = setInterval(refreshWall, 45000);
