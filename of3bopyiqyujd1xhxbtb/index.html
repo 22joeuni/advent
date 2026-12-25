@@ -1229,6 +1229,7 @@ function wireNotes(day){
       if(listEl) renderNotes(listEl, arr);
       if($("#wallList")){
         /* show the new message on the wall at once, then let the store catch up */
+        wallGraceUntil = Date.now() + 12000;
         if(wallAll){
           const mine = arr.filter(n => n && typeof n === "object" && n.text)
                           .map(n => ({ id: n.id, name: n.name, text: n.text, at: n.at, photo: n.photo, day: day }));
@@ -1236,7 +1237,7 @@ function wireNotes(day){
             .sort((a, b) => new Date(a.at || 0) - new Date(b.at || 0));
           renderWall(merged, wallReplies);
         }
-        setTimeout(refreshWall, 4000);
+        setTimeout(refreshWall, 12500);
       }
       status.textContent = photoFailed ? "Saved — but the photo didn't upload." : "Saved ♥";
       setTimeout(() => { if(status.textContent === "Saved ♥") status.textContent = ""; }, 2500);
@@ -1254,6 +1255,7 @@ let wallTimer = null;
 let wallDraft = null;   /* the reply form that is open, so a refresh keeps it */
 let wallAll = null;     /* the messages as last rendered */
 let wallReplies = [];   /* the replies as last rendered */
+let wallGraceUntil = 0; /* just after a post, keep what we rendered until the store catches up */
 
 async function fetchAllNotes(){
   const days = CONFIG.boxes.map(b => b.day);
@@ -1370,6 +1372,7 @@ function renderWall(all, replies){
 async function refreshWall(){
   const list = $("#wallList");
   if(!list) return;
+  if(Date.now() < wallGraceUntil) return;
   try{
     const all = await fetchAllNotes();
     const replies = await fetchWallReplies().catch(() => []);
@@ -1427,8 +1430,9 @@ function wireWallReplies(){
     try{
       const replies = await sendWallReply(key, name, text);
       wallDraft = null;
+      wallGraceUntil = Date.now() + 12000;
       if(wallAll) renderWall(wallAll, replies);   /* show it right away */
-      refreshWall();
+      setTimeout(refreshWall, 12500);
     }catch(err){
       if(status){ status.textContent = "Couldn't send — try again."; status.classList.add("err"); }
       if(btn) btn.disabled = false;
