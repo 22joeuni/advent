@@ -1227,7 +1227,7 @@ function wireNotes(day){
       form.reset();
       clearPhotoPick();
       if(listEl) renderNotes(listEl, arr);
-      if($("#wallList")) refreshWall();
+      if($("#wallList")){ refreshWall(); setTimeout(refreshWall, 3000); }
       status.textContent = photoFailed ? "Saved — but the photo didn't upload." : "Saved ♥";
       setTimeout(() => { if(status.textContent === "Saved ♥") status.textContent = ""; }, 2500);
     }catch(err){
@@ -1242,6 +1242,7 @@ function wireNotes(day){
 /* ---------------- the wall (box 31) ---------------- */
 let wallTimer = null;
 let wallDraft = null;   /* the reply form that is open, so a refresh keeps it */
+let wallAll = null;     /* the messages as last rendered */
 
 async function fetchAllNotes(){
   const days = CONFIG.boxes.map(b => b.day);
@@ -1321,6 +1322,7 @@ function renderWall(all, replies){
     return;
   }
   if(count) count.textContent = all.length === 1 ? "1 message so far" : all.length + " messages so far";
+  wallAll = all;
 
   const byKey = new Map();
   (replies || []).forEach(r => {
@@ -1411,9 +1413,10 @@ function wireWallReplies(){
     if(btn) btn.disabled = true;
     if(status){ status.classList.remove("err"); status.textContent = "Sending…"; }
     try{
-      await sendWallReply(key, name, text);
+      const replies = await sendWallReply(key, name, text);
       wallDraft = null;
-      await refreshWall();
+      if(wallAll) renderWall(wallAll, replies);   /* show it right away */
+      refreshWall();
     }catch(err){
       if(status){ status.textContent = "Couldn't send — try again."; status.classList.add("err"); }
       if(btn) btn.disabled = false;
