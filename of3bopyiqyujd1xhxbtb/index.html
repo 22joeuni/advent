@@ -84,6 +84,15 @@
   /* ---------------- grid ---------------- */
   .grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(.7rem,3vw,1rem)}
   @media (min-width:600px){.grid{grid-template-columns:repeat(5,minmax(0,1fr))}}
+  .preview-access{display:flex;justify-content:flex-end;align-items:center;gap:.45rem;min-height:1.45rem;margin:.45rem 0 .15rem}
+  .preview-trigger,.preview-form button{padding:.18rem .1rem;border:0;background:transparent;color:var(--muted);font:inherit;font-size:.58rem;letter-spacing:.13em;text-transform:uppercase;opacity:.72;cursor:pointer;transition:color .2s,opacity .2s}
+  .preview-trigger:hover,.preview-form button:hover{color:var(--gold-2);opacity:1}
+  .preview-trigger:focus-visible,.preview-form button:focus-visible{outline:1px solid rgba(233,197,131,.55);outline-offset:3px}
+  .preview-form{display:flex;align-items:center;gap:.38rem}
+  .preview-form[hidden]{display:none}
+  .preview-form input{width:min(8.5rem,42vw);padding:.3rem .5rem;border:1px solid rgba(233,197,131,.22);border-radius:7px;background:rgba(10,26,19,.75);color:var(--cream);font:inherit;font-size:.7rem;outline:none}
+  .preview-form input:focus{border-color:rgba(233,197,131,.55)}
+  .preview-form input::placeholder{color:rgba(147,168,155,.75)}
 
   .tile{
     position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.4rem;
@@ -502,6 +511,13 @@
   </header>
 
   <section class="grid" id="grid" aria-label="Advent boxes"></section>
+  <div class="preview-access">
+    <button class="preview-trigger" id="previewTrigger" type="button" aria-expanded="false">open all</button>
+    <form class="preview-form" id="previewForm" hidden autocomplete="off">
+      <input id="previewPassword" name="preview-code" type="password" placeholder="password" aria-label="Password" autocomplete="off" autocapitalize="off" spellcheck="false">
+      <button type="submit" aria-label="Unlock preview">open</button>
+    </form>
+  </div>
 
   <footer>Merry Christmas <span>&middot; 2026</span></footer>
 </main>
@@ -651,10 +667,12 @@ const CONFIG = {
 const YEAR = 2026, MONTH = 11;         /* December */
 const OPEN_HOUR = 23, OPEN_MIN = 59;   /* each box opens at 23:59 */
 const EARLY_OPEN = [23];               /* days opened ahead of their 23:59 unlock */
-/* ?preview=31 opens that box regardless of the clock, for a private look.
-   Without the parameter nothing changes for a normal visitor. */
-const PREVIEW = ((new URLSearchParams(location.search).get("preview") || "")
-  .split(",").map(Number).filter(d => d > 0));
+/* ?preview=31 requests a private look, released only after the preview gate. */
+const PREVIEW_REQUESTED = ((new URLSearchParams(location.search).get("preview") || "")
+  .split(",").map(Number).filter(d => CONFIG.boxes.some(box => box.day === d)));
+const PREVIEW = [];
+const PREVIEW_SALT = "6e049eb635a4ee8a56cffebf9df81683";
+const PREVIEW_HASH = "b3a647fcaca0c8d77db8ec539584064d3f68bbf340f12b5df3e26362f4526ca7";
 const STORE_KEY = "ten-nights-2026:opened";
 
 const $ = (s, r) => (r || document).querySelector(s);
@@ -737,6 +755,49 @@ function updateProgress(){
   $("#openedCount").textContent = n;
   $("#barFill").style.width = (n / CONFIG.boxes.length * 100) + "%";
 }
+
+/* ---------------- private preview gate ---------------- */
+const previewTrigger = $("#previewTrigger"), previewForm = $("#previewForm"), previewPassword = $("#previewPassword");
+let pendingPreview = [];
+
+async function previewPasswordMatches(value){
+  try{
+    const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(value), "PBKDF2", false, ["deriveBits"]);
+    const salt = Uint8Array.from(PREVIEW_SALT.match(/.{2}/g), byte => parseInt(byte, 16));
+    const bits = await crypto.subtle.deriveBits({name:"PBKDF2", salt, iterations:180000, hash:"SHA-256"}, key, 256);
+    const hash = Array.from(new Uint8Array(bits), byte => byte.toString(16).padStart(2, "0")).join("");
+    return hash === PREVIEW_HASH;
+  }catch(e){ return false; }
+}
+
+function showPreviewGate(days){
+  pendingPreview = [...new Set(days)];
+  previewForm.hidden = false;
+  previewTrigger.setAttribute("aria-expanded", "true");
+  previewPassword.focus({preventScroll:true});
+}
+
+function hidePreviewGate(){
+  previewForm.hidden = true;
+  previewTrigger.setAttribute("aria-expanded", "false");
+  previewPassword.value = "";
+}
+
+previewTrigger.addEventListener("click", () => {
+  if(!previewForm.hidden){ hidePreviewGate(); return; }
+  showPreviewGate(CONFIG.boxes.map(box => box.day));
+});
+
+previewForm.addEventListener("submit", async event => {
+  event.preventDefault();
+  const candidate = previewPassword.value;
+  const days = pendingPreview;
+  hidePreviewGate();
+  if(!await previewPasswordMatches(candidate)) return;
+  for(const day of days) if(!PREVIEW.includes(day)) PREVIEW.push(day);
+  pendingPreview = [];
+  render();
+});
 
 /* live countdowns */
 setInterval(() => {
@@ -1639,6 +1700,7 @@ function burst(kind){
 })();
 
 render();
+if(PREVIEW_REQUESTED.length) showPreviewGate(PREVIEW_REQUESTED);
 </script>
 </body>
 </html>
