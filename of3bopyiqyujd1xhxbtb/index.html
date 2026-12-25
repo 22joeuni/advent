@@ -1227,7 +1227,17 @@ function wireNotes(day){
       form.reset();
       clearPhotoPick();
       if(listEl) renderNotes(listEl, arr);
-      if($("#wallList")){ refreshWall(); setTimeout(refreshWall, 3000); }
+      if($("#wallList")){
+        /* show the new message on the wall at once, then let the store catch up */
+        if(wallAll){
+          const mine = arr.filter(n => n && typeof n === "object" && n.text)
+                          .map(n => ({ id: n.id, name: n.name, text: n.text, at: n.at, photo: n.photo, day: day }));
+          const merged = wallAll.filter(x => x.day !== day).concat(mine)
+            .sort((a, b) => new Date(a.at || 0) - new Date(b.at || 0));
+          renderWall(merged, wallReplies);
+        }
+        setTimeout(refreshWall, 4000);
+      }
       status.textContent = photoFailed ? "Saved — but the photo didn't upload." : "Saved ♥";
       setTimeout(() => { if(status.textContent === "Saved ♥") status.textContent = ""; }, 2500);
     }catch(err){
@@ -1243,6 +1253,7 @@ function wireNotes(day){
 let wallTimer = null;
 let wallDraft = null;   /* the reply form that is open, so a refresh keeps it */
 let wallAll = null;     /* the messages as last rendered */
+let wallReplies = [];   /* the replies as last rendered */
 
 async function fetchAllNotes(){
   const days = CONFIG.boxes.map(b => b.day);
@@ -1323,6 +1334,7 @@ function renderWall(all, replies){
   }
   if(count) count.textContent = all.length === 1 ? "1 message so far" : all.length + " messages so far";
   wallAll = all;
+  wallReplies = replies || [];
 
   const byKey = new Map();
   (replies || []).forEach(r => {
