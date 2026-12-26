@@ -475,6 +475,56 @@
   @keyframes eq{0%,100%{transform:scaleY(.5)}50%{transform:scaleY(1)}}
   .music.paused .bar{animation:none;transform:scaleY(.35);opacity:.5}
 
+  /* box 30 - the years */
+  .years{margin:1.6rem 0 .2rem;display:grid;gap:0}
+  .year{padding:1.15rem 0 1.3rem;border-bottom:1px solid rgba(169,119,58,.16);
+        opacity:0;animation:up .7s cubic-bezier(.2,.9,.25,1) both}
+  .year:first-child{padding-top:.3rem}
+  .year:last-child{border-bottom:0;padding-bottom:.4rem}
+  .year-num{
+    display:block;margin:0;text-align:center;font-family:"Cormorant Garamond",Georgia,serif;font-weight:600;
+    font-size:clamp(2.5rem,11.5vw,3.15rem);line-height:1;letter-spacing:.06em;font-variant-numeric:tabular-nums;
+    color:#cabfa9;transition:color .9s ease,text-shadow 1s ease,transform 1s cubic-bezier(.2,.9,.25,1);
+  }
+  .year.lit .year-num{
+    color:var(--gold-deep);
+    text-shadow:0 0 22px rgba(233,197,131,.85),0 0 4px rgba(255,255,255,.55);
+    transform:translateY(-1px);
+  }
+  .year-songs{margin:.7rem 0 0;display:grid;gap:.42rem}
+  .year-song{
+    display:flex;align-items:center;gap:.62rem;width:100%;padding:.38rem .7rem .38rem .38rem;text-align:start;
+    border:1px solid rgba(169,119,58,.22);border-radius:999px;background:rgba(255,255,255,.5);
+    font:inherit;color:inherit;cursor:pointer;
+    transition:border-color .3s,background .3s,box-shadow .3s;
+  }
+  .year-song:hover{border-color:rgba(169,119,58,.5)}
+  .year-song:focus-visible{outline:2px solid var(--gold-deep);outline-offset:2px}
+  .year-song.playing{border-color:rgba(169,119,58,.62);background:rgba(255,255,255,.82);box-shadow:0 0 0 3px rgba(233,197,131,.22)}
+  .year-play{
+    flex:0 0 auto;width:1.85rem;height:1.85rem;border-radius:50%;display:grid;place-items:center;
+    border:1px solid rgba(169,119,58,.4);background:linear-gradient(160deg,#fdf8ee,#efe2cb);color:var(--gold-deep);
+  }
+  .year-play svg{width:11px;height:11px}
+  .year-play .ic-pause{display:none}
+  .year-song.playing .year-play .ic-play{display:none}
+  .year-song.playing .year-play .ic-pause{display:block}
+  .year-meta{min-width:0;display:flex;flex-direction:column;line-height:1.2}
+  .year-title{
+    font-family:"Cormorant Garamond",Georgia,serif;font-size:.98rem;color:#4a3b28;
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+  }
+  .year-artist{margin-top:.12rem;font-size:.53rem;font-weight:600;letter-spacing:.2em;text-transform:uppercase;color:#a08c69}
+  .playlist{margin:1.6rem auto .1rem;text-align:center}
+  .playlist a{
+    display:inline-flex;align-items:center;gap:.5rem;padding:.6rem 1.15rem;border-radius:999px;
+    border:1px solid rgba(169,119,58,.5);background:rgba(255,255,255,.35);
+    font-size:.6rem;font-weight:600;letter-spacing:.22em;text-transform:uppercase;color:#8a5c22;
+    text-decoration:none;transition:border-color .3s,color .3s,box-shadow .3s;
+  }
+  .playlist a:hover{border-color:rgba(169,119,58,.85);color:#6f4a1c;box-shadow:0 0 0 3px rgba(233,197,131,.22)}
+  .playlist a svg{width:13px;height:13px;flex:0 0 auto}
+
   @media (prefers-reduced-motion:reduce){
     *,*::before,*::after{animation-duration:.001ms!important;animation-iteration-count:1!important;transition-duration:.001ms!important}
     .card{transform:none;filter:none}
@@ -647,7 +697,43 @@ const CONFIG = {
       animation: "stars" },
 
     { day: 30,
-      text: "wish a wish my baby and guess my wish",
+      type: "years",
+      text: "you think I forgot my habit? since 2019 passing through 2026 ant till infinity I love you",
+      years: [
+        { year: 2019, songs: [
+          { title: "Hala Khasa Gedan", artist: "Angham", src: "audio/years/2019-hala-khasa-gedan.mp3" },
+          { title: "Da Hekaya", artist: "Tamer Ashour", src: "audio/years/2019-da-hekaya.mp3" }
+        ] },
+        { year: 2020, songs: [
+          { title: "Helwa El Bedayat", artist: "Amr Diab", src: "audio/years/2020-helwa-el-bedayat.mp3" },
+          { title: "Tearaf Bahebak Leh", artist: "Mohamed Hamaki", src: "audio/years/2020-tearaf-bahebak-leh.mp3" }
+        ] },
+        { year: 2021, songs: [
+          { title: "W Nefdal Norkos", artist: "Angham", src: "audio/years/2021-w-nefdal-norkos.mp3" },
+          { title: "Oyouno Lama Ablony", artist: "Ramy Sabry", src: "audio/years/2021-oyouno-lama-ablony.mp3" }
+        ] },
+        { year: 2022, songs: [
+          { title: "Elly Bena", artist: "Amr Diab", src: "audio/years/2022-elly-bena.mp3" },
+          { title: "Aleky Eyoun", artist: "Ahmed Saad", src: "audio/years/2022-aleky-eyoun.mp3" }
+        ] },
+        { year: 2023, songs: [
+          { title: "Habitha Ya Nas", artist: "Tamer Hosny", src: "audio/years/2023-habitha-ya-nas.mp3" },
+          { title: "Enta Ekhtyar", artist: "Tamer Hosny", src: "audio/years/2023-enta-ekhtyar.mp3" }
+        ] },
+        { year: 2024, songs: [
+          { title: "Helo El Hob", artist: "Wael Kfoury", src: "audio/years/2024-helo-el-hob.mp3" },
+          { title: "30 Hayat", artist: "Tamer Hosny & Maha Ftouni", src: "audio/years/2024-30-hayat.mp3" }
+        ] },
+        { year: 2025, songs: [
+          { title: "Ebtadena", artist: "Amr Diab", src: "audio/years/2025-ebtadena.mp3" },
+          { title: "KALEMENY BELEL", artist: "Marwan Moussa & Lege-Cy", src: "audio/years/2025-kalemeny-belel.mp3" }
+        ] },
+        { year: 2026, songs: [
+          { title: "Habeitek", artist: "Amr Diab", src: "audio/years/2026-habeitek.mp3" },
+          { title: "F El Alb Enta", artist: "Tamer Hosny", src: "audio/years/2026-f-el-alb-enta.mp3" }
+        ] }
+      ],
+      playlist: "https://open.spotify.com/playlist/04bP2Cz2vnnpziV3o2lEHW",
       photos: [],
       animation: "snow" },
 
@@ -824,6 +910,7 @@ function openBox(box, tile){
   if(first){ opened.add(box.day); saveOpened(opened); }
 
   cardBody.innerHTML = buildCard(box);
+  card.scrollTop = 0;
   card.classList.toggle("textonly", !(box.photos && box.photos.filter(Boolean).length) && !box.hero && box.type !== "counter");
   overlay.classList.add("show");
   overlay.setAttribute("aria-hidden", "false");
@@ -838,6 +925,7 @@ function openBox(box, tile){
   if(box.song) wireSong();
   if(box.video) wireFilm();
   if(box.wall) startWall();
+  if(box.type === "years") wireYears();
 
   if(first && tile) setTimeout(() => { markTileOpened(box.day); }, 300);
 }
@@ -859,7 +947,8 @@ function markTileOpened(day){
 
 function buildCard(box){
   const photos = (box.photos || []).filter(Boolean);
-  const textOnly = !photos.length && !box.hero && box.type !== "counter";
+  const isYears = box.type === "years";
+  const textOnly = !photos.length && !box.hero && box.type !== "counter" && !isYears;
   let html = '<p class="card-day">December ' + box.day + "</p>" +
              '<div class="card-rule"><i></i><b></b><i></i></div>';
 
@@ -874,6 +963,34 @@ function buildCard(box){
             "</div>";
   }else if(box.text){
     html += '<p class="card-text">' + esc(box.text) + "</p>";
+  }
+
+  if(isYears && box.years && box.years.length){
+    html += '<div class="years" id="years">';
+    box.years.forEach(y => {
+      html += '<section class="year" data-year="' + y.year + '">' +
+                '<p class="year-num">' + y.year + "</p>" +
+                '<div class="year-songs">' +
+                  (y.songs || []).map(s =>
+                    '<button class="year-song" type="button" data-src="' + esc(s.src) + '" aria-pressed="false" aria-label="Play ' + esc(s.title) + ' by ' + esc(s.artist) + '">' +
+                      '<span class="year-play" aria-hidden="true">' +
+                        '<svg class="ic-play" viewBox="0 0 24 24"><path d="M8 5.4v13.2L19 12z" fill="currentColor"/></svg>' +
+                        '<svg class="ic-pause" viewBox="0 0 24 24"><rect x="7" y="5.4" width="3.6" height="13.2" rx="1.1" fill="currentColor"/><rect x="13.4" y="5.4" width="3.6" height="13.2" rx="1.1" fill="currentColor"/></svg>' +
+                      "</span>" +
+                      '<span class="year-meta">' +
+                        '<span class="year-title">' + esc(s.title) + "</span>" +
+                        '<span class="year-artist">' + esc(s.artist) + "</span>" +
+                      "</span>" +
+                    "</button>").join("") +
+                "</div>" +
+              "</section>";
+    });
+    html += "</div>";
+    if(box.playlist){
+      html += '<p class="playlist"><a href="' + esc(box.playlist) + '" target="_blank" rel="noopener noreferrer">' +
+                '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M9 17.6V6.4l9.6-1.9v11.2"/><circle cx="6.6" cy="17.6" r="2.4"/><circle cx="16.2" cy="15.7" r="2.4"/></svg>' +
+                "open the playlist</a></p>";
+    }
   }
 
   if(box.video){
@@ -941,7 +1058,7 @@ function buildCard(box){
             "</section>";
   }
 
-  html += '<section class="notes">' +
+  if(!isYears) html += '<section class="notes">' +
             "<h3>Leave Youssef a message</h3>" +
             '<form class="note-form" id="noteForm">' +
               '<input class="note-name" maxlength="40" placeholder="Your name" autocomplete="name">' +
@@ -971,6 +1088,7 @@ function closeBox(){
   if(counterTimer){ clearInterval(counterTimer); counterTimer = null; }
   const songEl = $("#songAudio"); if(songEl){ songEl.pause(); }
   const filmEl = $("#filmVideo"); if(filmEl){ filmEl.pause(); }
+  if(yearAudio){ yearAudio.pause(); yearAudio.currentTime = 0; }
   if(wallTimer){ clearInterval(wallTimer); wallTimer = null; }
   currentDay = null;
   if(lastFocus && lastFocus.focus) lastFocus.focus({preventScroll:true});
@@ -1096,6 +1214,50 @@ function wireFilm(){
   });
   v.addEventListener("play", () => { btn.hidden = true; });
   v.addEventListener("ended", () => { btn.hidden = false; });
+}
+
+/* ---------------- box 30: the years ---------------- */
+let yearAudio = null, yearObserver = null;
+
+function paintYearRows(){
+  document.querySelectorAll(".year-song").forEach(el => {
+    const on = !!yearAudio && !yearAudio.paused && el.getAttribute("data-src") === yearAudio.getAttribute("src");
+    el.classList.toggle("playing", on);
+    el.setAttribute("aria-pressed", on ? "true" : "false");
+  });
+}
+
+function wireYears(){
+  if(!yearAudio){
+    yearAudio = new Audio();
+    yearAudio.preload = "none";
+    yearAudio.addEventListener("play", paintYearRows);
+    yearAudio.addEventListener("pause", paintYearRows);
+    yearAudio.addEventListener("ended", () => { yearAudio.currentTime = 0; paintYearRows(); });
+    yearAudio.addEventListener("timeupdate", () => {
+      if(yearAudio.currentTime >= 10){ yearAudio.pause(); yearAudio.currentTime = 0; }
+    });
+  }
+  document.querySelectorAll(".year-song").forEach(el => {
+    el.addEventListener("click", async () => {
+      const src = el.getAttribute("data-src");
+      if(yearAudio.getAttribute("src") === src && !yearAudio.paused){ yearAudio.pause(); return; }
+      yearAudio.pause();
+      yearAudio.currentTime = 0;
+      yearAudio.setAttribute("src", src);
+      try{ await yearAudio.play(); }catch(err){ paintYearRows(); }
+    });
+  });
+  if(!yearObserver){
+    yearObserver = new IntersectionObserver(entries => {
+      entries.forEach(entry => { if(entry.isIntersecting) entry.target.classList.add("lit"); });
+    }, {root: card, threshold: .35});
+  }
+  document.querySelectorAll(".year").forEach((el, i) => {
+    el.style.animationDelay = (.07 * i).toFixed(2) + "s";
+    yearObserver.observe(el);
+  });
+  paintYearRows();
 }
 
 /* ---------------- photos on notes ---------------- */
@@ -1704,3 +1866,4 @@ if(PREVIEW_REQUESTED.length) showPreviewGate(PREVIEW_REQUESTED);
 </script>
 </body>
 </html>
+
