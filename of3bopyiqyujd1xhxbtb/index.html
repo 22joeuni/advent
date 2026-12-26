@@ -1217,7 +1217,7 @@ function wireFilm(){
 }
 
 /* ---------------- box 30: the years ---------------- */
-let yearAudio = null, yearObserver = null;
+let yearAudio = null, yearObserver = null, yearScrollBound = false;
 
 function paintYearRows(){
   document.querySelectorAll(".year-song").forEach(el => {
@@ -1253,10 +1253,16 @@ function wireYears(){
       entries.forEach(entry => { if(entry.isIntersecting) entry.target.classList.add("lit"); });
     }, {root: card, threshold: .35});
   }
+  const lightPassed = () => {
+    const edge = card.scrollTop + card.clientHeight - 40;
+    document.querySelectorAll(".year").forEach(el => { if(el.offsetTop < edge) el.classList.add("lit"); });
+  };
+  if(!yearScrollBound){ card.addEventListener("scroll", lightPassed, {passive: true}); yearScrollBound = true; }
   document.querySelectorAll(".year").forEach((el, i) => {
     el.style.animationDelay = (.07 * i).toFixed(2) + "s";
     yearObserver.observe(el);
   });
+  lightPassed();
   paintYearRows();
 }
 
