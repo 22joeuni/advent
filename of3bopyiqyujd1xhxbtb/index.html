@@ -475,7 +475,7 @@
   @keyframes eq{0%,100%{transform:scaleY(.5)}50%{transform:scaleY(1)}}
   .music.paused .bar{animation:none;transform:scaleY(.35);opacity:.5}
 
-  /* box 30 - the years */
+  /* the years box (day 26) */
   .years{margin:1.6rem 0 .2rem;display:grid;gap:0}
   .year{padding:1.05rem 0 1.25rem;border-bottom:1px solid rgba(169,119,58,.16);
         opacity:0;animation:up 1s cubic-bezier(.2,.9,.25,1) both}
@@ -710,28 +710,6 @@ const CONFIG = {
       animation: "snow" },
 
     { day: 26,
-      text: "be sure that I will never stop showing love to you because you are so irresistable & I am so obsessed with you",
-      photos: ["photos/day26.jpg"],
-      bleed: true,
-      animation: "hearts" },
-
-    { day: 27,
-      text: "today and every day since we met I never stopped thinking about you my love",
-      photos: ["photos/day27.jpg"],
-      bleed: true,
-      animation: "sparkle" },
-
-    { day: 28,
-      text: "I had the best , softest and hottest touches ever , I love the way you react when I touch you but really RN I need you between my arms",
-      photos: ["photos/day28.jpg"],
-      animation: "sparkle" },
-
-    { day: 29,
-      text: "Until the stars burn out, until the worlds wear away, until the planets collide, and the suns fade away, until the moon goes out, and the seas and rivers dry up, until I grow old and my memories fade away, until my tongue cannot utter your name, until my heart beats for the last time... Only then, perhaps, I would stop loving you. Perhaps.",
-      photos: ["photos/day29.jpg"],
-      animation: "stars" },
-
-    { day: 30,
       type: "years",
       text: "you think I forgot my habit? since 2019 passing through 2026 ant till infinity I love you",
       years: [
@@ -789,6 +767,28 @@ const CONFIG = {
       playlist: "https://open.spotify.com/playlist/04bP2Cz2vnnpziV3o2lEHW",
       photos: [],
       animation: "snow" },
+
+    { day: 27,
+      text: "today and every day since we met I never stopped thinking about you my love",
+      photos: ["photos/day27.jpg"],
+      bleed: true,
+      animation: "sparkle" },
+
+    { day: 28,
+      text: "I had the best , softest and hottest touches ever , I love the way you react when I touch you but really RN I need you between my arms",
+      photos: ["photos/day28.jpg"],
+      animation: "sparkle" },
+
+    { day: 29,
+      text: "Until the stars burn out, until the worlds wear away, until the planets collide, and the suns fade away, until the moon goes out, and the seas and rivers dry up, until I grow old and my memories fade away, until my tongue cannot utter your name, until my heart beats for the last time... Only then, perhaps, I would stop loving you. Perhaps.",
+      photos: ["photos/day29.jpg"],
+      animation: "stars" },
+
+    { day: 30,
+      text: "be sure that I will never stop showing love to you because you are so irresistable & I am so obsessed with you",
+      photos: ["photos/day26.jpg"],
+      bleed: true,
+      animation: "hearts" },
 
     { day: 31,
       text: "dont stay with me in 2027 stay with me forever another year is just another step of getting more close ,of getting more clingy & obsessed thank you for finishing that year with me and starting this year with me Im the luckiest my sweet baby😘😘😘❤️",
@@ -1269,7 +1269,7 @@ function wireFilm(){
   v.addEventListener("ended", () => { btn.hidden = false; });
 }
 
-/* ---------------- box 30: the years ---------------- */
+/* ---------------- the years box (day 26) ---------------- */
 let yearAudio = null, yearObserver = null, yearScrollBound = false;
 const YEAR_ENTER_MS = 340;   /* the numeral settles in, then the neon switches on */
 
