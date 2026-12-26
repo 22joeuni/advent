@@ -805,7 +805,7 @@ const CONFIG = {
 
 const YEAR = 2026, MONTH = 11;         /* December */
 const OPEN_HOUR = 23, OPEN_MIN = 59;   /* each box opens at 23:59 */
-const EARLY_OPEN = [23];               /* days opened ahead of their 23:59 unlock */
+const EARLY_OPEN = [23, 26];               /* days opened ahead of their 23:59 unlock */
 /* ?preview=31 requests a private look, released only after the preview gate. */
 const PREVIEW_REQUESTED = ((new URLSearchParams(location.search).get("preview") || "")
   .split(",").map(Number).filter(d => CONFIG.boxes.some(box => box.day === d)));
