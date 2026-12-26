@@ -477,19 +477,51 @@
 
   /* box 30 - the years */
   .years{margin:1.6rem 0 .2rem;display:grid;gap:0}
-  .year{padding:1.15rem 0 1.3rem;border-bottom:1px solid rgba(169,119,58,.16);
-        opacity:0;animation:up .7s cubic-bezier(.2,.9,.25,1) both}
-  .year:first-child{padding-top:.3rem}
+  .year{padding:1.05rem 0 1.25rem;border-bottom:1px solid rgba(169,119,58,.16);
+        opacity:0;animation:up 1s cubic-bezier(.2,.9,.25,1) both}
+  .year:first-child{padding-top:.2rem}
   .year:last-child{border-bottom:0;padding-bottom:.4rem}
-  .year-num{
-    display:block;margin:0;text-align:center;font-family:"Cormorant Garamond",Georgia,serif;font-weight:600;
-    font-size:clamp(2.5rem,11.5vw,3.15rem);line-height:1;letter-spacing:.06em;font-variant-numeric:tabular-nums;
-    color:#cabfa9;transition:color .9s ease,text-shadow 1s ease,transform 1s cubic-bezier(.2,.9,.25,1);
+
+  /* the numeral arrives softly, then the neon switches on in its own dark room */
+  .year-stage{
+    position:relative;isolation:isolate;display:grid;place-items:center;
+    margin:.1rem 0 .15rem;padding:.95rem .5rem 1.05rem;border-radius:16px;
+    background:
+      radial-gradient(130% 150% at 50% -10%,rgba(38,58,46,.55) 0%,rgba(16,29,23,0) 64%),
+      linear-gradient(168deg,#16271f 0%,#0d1a14 70%,#0b1712 100%);
+    border:1px solid rgba(169,119,58,.3);
+    box-shadow:inset 0 1px 0 rgba(233,197,131,.14),inset 0 -18px 34px rgba(0,0,0,.5),
+               0 12px 26px -14px rgba(12,24,18,.6);
+    opacity:0;transform:translateY(8px) scale(.99);
+    transition:opacity 1.5s ease,transform 1.7s cubic-bezier(.2,.9,.25,1);
   }
-  .year.lit .year-num{
-    color:var(--gold-deep);
-    text-shadow:0 0 22px rgba(233,197,131,.85),0 0 4px rgba(255,255,255,.55);
-    transform:translateY(-1px);
+  .year.enter .year-stage{opacity:1;transform:none}
+  .year-stage::after{
+    content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;z-index:0;
+    background:radial-gradient(58% 100% at 50% 50%,rgba(255,216,138,.42) 0%,rgba(233,197,131,.16) 48%,rgba(120,170,130,0) 76%);
+    opacity:0;transition:opacity 1.9s ease;
+  }
+  .year.lit .year-stage::after{opacity:1}
+  .year-num{
+    position:relative;z-index:1;display:block;margin:0;text-align:center;
+    font-family:"Cormorant Garamond",Georgia,serif;font-weight:600;
+    font-size:clamp(2.7rem,12.6vw,3.45rem);line-height:1;letter-spacing:.07em;font-variant-numeric:tabular-nums;
+    color:#7d7a63;opacity:.5;filter:blur(1.8px);transform:translateY(7px) scale(.985);
+    transition:color 1.4s ease,opacity 1.5s ease,filter 1.5s ease,transform 1.7s cubic-bezier(.2,.9,.25,1);
+  }
+  .year.enter .year-num{opacity:.92;filter:blur(0);transform:none;color:#a99d7d}
+  .year.lit .year-num{animation:neonOn 2.6s cubic-bezier(.36,.05,.2,1) both}
+  @keyframes neonOn{
+    0%{color:#a99d7d;text-shadow:0 0 0 rgba(0,0,0,0)}
+    14%{color:#fff4d4;text-shadow:0 0 3px rgba(255,253,246,.9),0 0 12px rgba(255,222,150,.85),0 0 26px rgba(233,197,131,.5)}
+    21%{color:#8d8a70;text-shadow:0 0 1px rgba(255,240,200,.18)}
+    33%{color:#fff8e4;text-shadow:0 0 4px rgba(255,253,246,.95),0 0 16px rgba(255,224,152,.9),0 0 34px rgba(233,197,131,.58),0 0 58px rgba(150,196,150,.3)}
+    42%{color:#96927a;text-shadow:0 0 1px rgba(255,240,200,.16)}
+    56%{color:#fffaea;text-shadow:0 0 5px rgba(255,255,250,1),0 0 18px rgba(255,226,158,.95),0 0 38px rgba(233,197,131,.66),0 0 68px rgba(150,196,150,.36)}
+    100%{color:#fff8dd;
+      text-shadow:0 0 1px rgba(255,255,253,1),0 0 3px rgba(255,252,236,1),0 0 8px rgba(255,240,190,1),
+                 0 0 16px rgba(255,220,140,.98),0 0 30px rgba(246,206,124,.9),0 0 48px rgba(233,197,131,.72),
+                 0 0 74px rgba(176,206,148,.55),0 0 108px rgba(110,170,126,.42),0 0 150px rgba(84,146,110,.3)}
   }
   .year-songs{margin:.7rem 0 0;display:grid;gap:.42rem}
   .year-song{
@@ -515,7 +547,7 @@
     white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
   }
   .year-artist{margin-top:.12rem;font-size:.53rem;font-weight:600;letter-spacing:.2em;text-transform:uppercase;color:#a08c69}
-  .playlist{margin:1.6rem auto 2.4rem;text-align:center}
+  .playlist{margin:1.7rem auto 1.2rem;text-align:center}
   .playlist a{
     display:inline-flex;align-items:center;gap:.5rem;padding:.6rem 1.15rem;border-radius:999px;
     border:1px solid rgba(169,119,58,.5);background:rgba(255,255,255,.35);
@@ -528,7 +560,10 @@
   @media (prefers-reduced-motion:reduce){
     *,*::before,*::after{animation-duration:.001ms!important;animation-iteration-count:1!important;transition-duration:.001ms!important}
     .card{transform:none;filter:none}
-    .card-day,.card-rule,.card-text,.photos .photo,.counter,.notes,.song,.film{opacity:1}
+    .card-day,.card-rule,.card-text,.photos .photo,.counter,.notes,.song,.film,.year-stage,.year-num{opacity:1}
+    .year-num{filter:none;transform:none;color:#fff2cb}
+    .year-stage{transform:none}
+    .year-stage::after{opacity:1}
   }
 </style>
 </head>
@@ -969,7 +1004,7 @@ function buildCard(box){
     html += '<div class="years" id="years">';
     box.years.forEach(y => {
       html += '<section class="year" data-year="' + y.year + '">' +
-                '<p class="year-num">' + y.year + "</p>" +
+                '<div class="year-stage"><p class="year-num">' + y.year + "</p></div>" +
                 '<div class="year-songs">' +
                   (y.songs || []).map(s =>
                     '<button class="year-song" type="button" data-src="' + esc(s.src) + '" aria-pressed="false" aria-label="Play ' + esc(s.title) + ' by ' + esc(s.artist) + '">' +
@@ -1058,7 +1093,7 @@ function buildCard(box){
             "</section>";
   }
 
-  if(!isYears) html += '<section class="notes">' +
+  html += '<section class="notes">' +
             "<h3>Leave Youssef a message</h3>" +
             '<form class="note-form" id="noteForm">' +
               '<input class="note-name" maxlength="40" placeholder="Your name" autocomplete="name">' +
@@ -1218,6 +1253,14 @@ function wireFilm(){
 
 /* ---------------- box 30: the years ---------------- */
 let yearAudio = null, yearObserver = null, yearScrollBound = false;
+const YEAR_ENTER_MS = 340;   /* the numeral settles in, then the neon switches on */
+
+function igniteYear(el){
+  if(!el || el.dataset.ignited) return;
+  el.dataset.ignited = "1";
+  el.classList.add("enter");
+  setTimeout(() => el.classList.add("lit"), YEAR_ENTER_MS);
+}
 
 function paintYearRows(){
   document.querySelectorAll(".year-song").forEach(el => {
@@ -1250,12 +1293,12 @@ function wireYears(){
   });
   if(!yearObserver){
     yearObserver = new IntersectionObserver(entries => {
-      entries.forEach(entry => { if(entry.isIntersecting) entry.target.classList.add("lit"); });
+      entries.forEach(entry => { if(entry.isIntersecting) igniteYear(entry.target); });
     }, {root: card, threshold: .35});
   }
   const lightPassed = () => {
     const edge = card.scrollTop + card.clientHeight - 40;
-    document.querySelectorAll(".year").forEach(el => { if(el.offsetTop < edge) el.classList.add("lit"); });
+    document.querySelectorAll(".year").forEach(el => { if(el.offsetTop < edge) igniteYear(el); });
   };
   if(!yearScrollBound){ card.addEventListener("scroll", lightPassed, {passive: true}); yearScrollBound = true; }
   document.querySelectorAll(".year").forEach((el, i) => {
@@ -1872,4 +1915,5 @@ if(PREVIEW_REQUESTED.length) showPreviewGate(PREVIEW_REQUESTED);
 </script>
 </body>
 </html>
+
 
