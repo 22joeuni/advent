@@ -776,7 +776,17 @@ const CONFIG = {
 
     { day: 28,
       text: "I had the best , softest and hottest touches ever , I love the way you react when I touch you but really RN I need you between my arms",
-      photos: ["photos/day28.jpg"],
+      photos: [],
+      /* the hands loop: starts by itself, silent, and keeps going round */
+      video: "../video/day28-hands.mp4",
+      videoPoster: "../video/day28-hands.jpg",
+      videoAutoplay: true,
+      videoLoop: true,
+      song: "../audio/day28-bachek.mp3",
+      songTitle: "Bachek Majrouh",
+      songArtist: "Ghady",
+      songAutoplay: true,
+      songLoop: true,
       animation: "sparkle" },
 
     { day: 29,
@@ -952,7 +962,7 @@ setInterval(() => {
 
 /* ---------------- overlay ---------------- */
 const overlay = $("#overlay"), cardBody = $("#cardBody"), card = $("#card");
-let lastFocus = null, counterTimer = null, currentDay = null;
+let lastFocus = null, counterTimer = null, currentDay = null, pageMusicDucked = false;
 
 function openBox(box, tile){
   lastFocus = document.activeElement;
@@ -975,8 +985,8 @@ function openBox(box, tile){
   if(box.hero) startHero(box);
   wirePhotos();
   wireNotes(box.day);
-  if(box.song) wireSong();
-  if(box.video) wireFilm();
+  if(box.song) wireSong(box);
+  if(box.video) wireFilm(box);
   if(box.wall) startWall();
   if(box.type === "years") wireYears();
 
@@ -1047,12 +1057,18 @@ function buildCard(box){
   }
 
   if(box.video){
+    const auto = !!box.videoAutoplay;
     html += '<div class="film">' +
               '<div class="film-frame">' +
-                '<video id="filmVideo" controls playsinline webkit-playsinline preload="none"' +
+                '<video id="filmVideo"' +
+                  (auto
+                    ? ' autoplay muted playsinline webkit-playsinline preload="auto"'
+                    : ' controls playsinline webkit-playsinline preload="none"') +
+                  (auto && box.videoLoop !== false ? ' loop' : '') +
                   (box.videoPoster ? ' poster="' + esc(box.videoPoster) + '"' : "") +
                   ' src="' + esc(box.video) + '"></video>' +
-                '<button class="film-play" id="filmPlay" type="button" aria-label="Play the film">' +
+                '<button class="film-play" id="filmPlay" type="button" aria-label="Play the film"' +
+                  (auto ? " hidden" : "") + '>' +
                   '<span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6.2v11.6L18.6 12z" fill="currentColor"/></svg></span>' +
                 '</button>' +
               '</div>' +
@@ -1140,6 +1156,7 @@ function closeBox(){
   document.body.style.overflow = "";
   if(counterTimer){ clearInterval(counterTimer); counterTimer = null; }
   const songEl = $("#songAudio"); if(songEl){ songEl.pause(); }
+  if(pageMusicDucked){ pageMusicDucked = false; if(window.musicResume) window.musicResume(); }
   const filmEl = $("#filmVideo"); if(filmEl){ filmEl.pause(); }
   if(yearAudio){ yearAudio.pause(); yearAudio.currentTime = 0; }
   if(wallTimer){ clearInterval(wallTimer); wallTimer = null; }
@@ -1238,7 +1255,7 @@ document.addEventListener("click", e => {
 });
 
 /* ---------------- the song inside a box ---------------- */
-function wireSong(){
+function wireSong(box){
   const btn = $("#songBtn"), audio = $("#songAudio");
   if(!btn || !audio) return;
   const paint = playing => {
@@ -1252,21 +1269,53 @@ function wireSong(){
       audio.pause();
     }
   });
-  audio.addEventListener("play", () => paint(true));
+  audio.addEventListener("play", () => {
+    paint(true);
+    /* the box's own song wins over the page music while it plays */
+    if(window.musicDuck && window.musicDuck()) pageMusicDucked = true;
+  });
   audio.addEventListener("pause", () => paint(false));
   audio.addEventListener("ended", () => paint(false));
+
+  if(box && box.songAutoplay){
+    if(box.songLoop) audio.loop = true;
+    /* the box was opened by a tap, so the song may start with it */
+    const start = () => {
+      if(!audio.paused) return;
+      const p = audio.play();
+      if(p && p.catch) p.catch(() => {});
+    };
+    start();
+    audio.addEventListener("loadedmetadata", () => { if(audio.paused && audio.currentTime === 0) start(); });
+    audio.addEventListener("canplay", () => { if(audio.paused && audio.currentTime === 0) start(); });
+  }
 }
 
 /* ---------------- the film inside a box ---------------- */
-function wireFilm(){
+function wireFilm(box){
   const v = $("#filmVideo"), btn = $("#filmPlay");
-  if(!v || !btn) return;
+  if(!v) return;
+  const auto = !!(box && box.videoAutoplay);
+  if(auto){
+    /* silent, no controls, round and round; if the phone still refuses to start it,
+       the frame's play button is the way in rather than a dead picture */
+    v.muted = true;
+    v.loop = box.videoLoop !== false;
+    const start = () => {
+      const p = v.play();
+      if(p && p.catch) p.catch(() => { if(btn) btn.hidden = false; });
+    };
+    start();
+    v.addEventListener("loadeddata", () => { if(v.paused && v.currentTime === 0) start(); });
+    v.addEventListener("canplay", () => { if(v.paused && v.currentTime === 0) start(); });
+  }
+  if(!btn) return;
   btn.addEventListener("click", () => {
     const p = v.play();
     if(p && p.catch) p.catch(() => {});
   });
   v.addEventListener("play", () => { btn.hidden = true; });
-  v.addEventListener("ended", () => { btn.hidden = false; });
+  v.addEventListener("ended", () => { if(!auto) btn.hidden = false; });
 }
 
 /* ---------------- the years box (day 26) ---------------- */
@@ -1903,6 +1952,13 @@ function burst(kind){
   };
 
   window.musicState = () => (player && typeof player.getPlayerState === "function") ? player.getPlayerState() : null;
+  window.musicDuck = () => {
+    if(player && typeof player.getPlayerState === "function" && player.getPlayerState() === 1){
+      try{ player.pauseVideo(); return true; }catch(e){ return false; }
+    }
+    return false;
+  };
+  window.musicResume = () => { tryPlay(); };
 
   const api = document.createElement("script");
   api.src = "https://www.youtube.com/iframe_api";
