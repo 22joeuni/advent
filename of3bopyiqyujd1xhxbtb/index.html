@@ -425,13 +425,15 @@
               border:1px solid rgba(169,119,58,.35);
               box-shadow:0 18px 40px -24px rgba(40,20,5,.9),inset 0 1px 0 rgba(255,255,255,.22)}
   .film video{display:block;width:100%;height:auto;background:#05100b}
-  .film-play{position:absolute;inset:0;display:grid;place-items:center;padding:0;border:0;cursor:pointer;
+  .film-play{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.55rem;padding:0;border:0;cursor:pointer;
              background:radial-gradient(58% 44% at 50% 50%,rgba(5,16,11,.30),rgba(5,16,11,.62));
              transition:opacity .35s}
   .film-play span{width:62px;height:62px;border-radius:50%;display:grid;place-items:center;
              border:1px solid rgba(233,197,131,.55);background:rgba(10,26,19,.72);color:var(--gold);
              box-shadow:0 0 0 10px rgba(233,197,131,.10),0 18px 40px -20px #000}
   .film-play svg{width:26px;height:26px;margin-inline-start:3px}
+  .film-play strong{padding:.35rem .7rem;border-radius:999px;background:rgba(5,16,11,.82);color:#fff;
+             font:600 .72rem Inter,sans-serif;letter-spacing:.04em}
   .film-play[hidden]{display:none}
   .film-note{margin:.55rem 0 0;text-align:center;font-size:.6rem;letter-spacing:.16em;text-transform:uppercase;color:#a1906f}
 
@@ -812,18 +814,19 @@ const CONFIG = {
       animation: "sparkle" },
 
     { day: 29,
-      text: "Until the stars burn out, until the worlds wear away, until the planets collide, and the suns fade away, until the moon goes out, and the seas and rivers dry up, until I grow old and my memories fade away, until my tongue cannot utter your name, until my heart beats for the last time... Only then, perhaps, I would stop loving you. Perhaps.",
-      photos: ["photos/day29.jpg"],
-      animation: "stars" },
-
-    { day: 30,
       text: "No doubt you love harry potter,cuz your love is full of magic,loving you my baby feels like a dream or a fantasy world, keep glowing and keep making me more obsessed",
       photos: [],
-      /* the generated clip: silent, autoplaying, and looping like the day 28 film */
+      /* the montage starts with sound from the opening tap; show a sound button if blocked */
       video: "../video/day30-ashan-habeeby-480p.mp4",
       videoAutoplay: true,
       videoLoop: true,
+      videoSound: true,
       animation: "magic" },
+
+    { day: 30,
+      text: "Until the stars burn out, until the worlds wear away, until the planets collide, and the suns fade away, until the moon goes out, and the seas and rivers dry up, until I grow old and my memories fade away, until my tongue cannot utter your name, until my heart beats for the last time... Only then, perhaps, I would stop loving you. Perhaps.",
+      photos: ["photos/day29.jpg"],
+      animation: "stars" },
 
     { day: 31,
       text: "dont stay with me in 2027 stay with me forever another year is just another step of getting more close ,of getting more clingy & obsessed thank you for finishing that year with me and starting this year with me Im the luckiest my sweet baby😘😘😘❤️",
@@ -1083,18 +1086,22 @@ function buildCard(box){
 
   if(box.video){
     const auto = !!box.videoAutoplay;
+    const withSound = !!box.videoSound;
     html += '<div class="film">' +
               '<div class="film-frame">' +
                 '<video id="filmVideo"' +
                   (auto
-                    ? ' autoplay muted playsinline webkit-playsinline preload="auto"'
+                    ? ' autoplay' + (withSound ? '' : ' muted') + ' playsinline webkit-playsinline preload="auto"'
                     : ' controls playsinline webkit-playsinline preload="none"') +
                   (auto && box.videoLoop !== false ? ' loop' : '') +
                   (box.videoPoster ? ' poster="' + esc(box.videoPoster) + '"' : "") +
                   ' src="' + esc(box.video) + '"></video>' +
-                '<button class="film-play" id="filmPlay" type="button" aria-label="Play the film"' +
-                  (auto ? " hidden" : "") + '>' +
-                  '<span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6.2v11.6L18.6 12z" fill="currentColor"/></svg></span>' +
+                '<button class="film-play' + (withSound ? ' film-play-sound' : '') + '" id="filmPlay" type="button" aria-label="' +
+                  (withSound ? 'Tap for sound' : 'Play the film') + '"' + (auto ? " hidden" : "") + '>' +
+                  '<span>' + (withSound
+                    ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5v5h3l4 3.5V6L7 9.5H4z" fill="currentColor" stroke="none"/><path d="M15.5 9a4 4 0 0 1 0 6"/></svg>'
+                    : '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6.2v11.6L18.6 12z" fill="currentColor"/></svg>') + '</span>' +
+                  (withSound ? '<strong>Tap for sound</strong>' : '') +
                 '</button>' +
               '</div>' +
               (box.videoNote ? '<p class="film-note">' + esc(box.videoNote) + "</p>" : "") +
@@ -1321,14 +1328,16 @@ function wireFilm(box){
   const v = $("#filmVideo"), btn = $("#filmPlay");
   if(!v) return;
   const auto = !!(box && box.videoAutoplay);
+  const withSound = !!(box && box.videoSound);
   if(auto){
-    /* silent, no controls, round and round; if the phone still refuses to start it,
-       the frame's play button is the way in rather than a dead picture */
-    v.muted = true;
+    /* Opened by a tap: try audible playback first, then offer an explicit sound tap if blocked. */
+    v.muted = !withSound;
+    v.volume = 1;
     v.loop = box.videoLoop !== false;
     const start = () => {
       const p = v.play();
-      if(p && p.catch) p.catch(() => { if(btn) btn.hidden = false; });
+      if(p && p.then) p.then(() => { if(btn && (!withSound || !v.muted)) btn.hidden = true; })
+        .catch(() => { if(btn) btn.hidden = false; });
     };
     start();
     v.addEventListener("loadeddata", () => { if(v.paused && v.currentTime === 0) start(); });
@@ -1336,10 +1345,14 @@ function wireFilm(box){
   }
   if(!btn) return;
   btn.addEventListener("click", () => {
+    if(withSound){ v.muted = false; v.volume = 1; }
     const p = v.play();
-    if(p && p.catch) p.catch(() => {});
+    if(p && p.catch) p.catch(() => { if(withSound) btn.hidden = false; });
   });
-  v.addEventListener("play", () => { btn.hidden = true; });
+  v.addEventListener("play", () => {
+    if(withSound && window.musicDuck && window.musicDuck()) pageMusicDucked = true;
+    if(!withSound || !v.muted) btn.hidden = true;
+  });
   v.addEventListener("ended", () => { if(!auto) btn.hidden = false; });
 }
 
