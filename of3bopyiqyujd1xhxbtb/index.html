@@ -439,19 +439,23 @@
   .card-text.magic-target{position:relative;isolation:isolate}
   .card-text.magic-target::before{
     content:"";position:absolute;z-index:-1;pointer-events:none;
-    left:-35%;right:-35%;top:50%;height:2px;border-radius:999px;
-    background:linear-gradient(90deg,transparent,rgba(233,197,131,.08),rgba(255,248,226,.9),rgba(233,197,131,.25),transparent);
-    box-shadow:0 0 12px rgba(233,197,131,.85),0 0 30px rgba(233,197,131,.32);
+    left:-35%;right:-35%;top:50%;height:3px;border-radius:999px;
+    background:linear-gradient(90deg,transparent,rgba(233,197,131,.22),rgba(255,248,226,1),rgba(233,197,131,.9),rgba(233,197,131,.25),transparent);
+    box-shadow:0 0 14px 2px rgba(233,197,131,.95),0 0 34px rgba(248,231,194,.7);
     transform:translateX(-120%) rotate(-7deg);opacity:0;
-    animation:wandSweep 1.6s cubic-bezier(.15,.75,.2,1) .2s forwards;
+    animation:wandSweep 2.2s cubic-bezier(.15,.75,.2,1) .15s forwards;
   }
   @keyframes wandSweep{
     0%{transform:translateX(-120%) rotate(-7deg);opacity:0}
-    24%{opacity:.82}
+    14%{opacity:.98}
+    74%{opacity:.75}
     100%{transform:translateX(120%) rotate(-7deg);opacity:0}
   }
   .burst.magic{inset:-.15em -.35em;z-index:-1}
-  @media (prefers-reduced-motion:reduce){.card-text.magic-target::before{animation:none;opacity:.28;transform:none}}
+  @media (prefers-reduced-motion:reduce){
+    .card-text.magic-target::before{animation:none;opacity:.78;transform:none}
+    .burst.magic.reduced span{animation:none;opacity:.9}
+  }
 
   /* music */
   .music-dock{
@@ -816,7 +820,7 @@ const CONFIG = {
       text: "No doubt you love harry potter,cuz your love is full of magic,loving you my baby feels like a dream or a fantasy world, keep glowing and keep making me more obsessed",
       photos: [],
       /* the generated clip: silent, autoplaying, and looping like the day 28 film */
-      video: "../video/day30-hijab.mp4",
+      video: "../video/day30-ashan-habeeby-480p.mp4",
       videoAutoplay: true,
       videoLoop: true,
       animation: "magic" },
@@ -1814,13 +1818,43 @@ function startWall(){
 /* ---------------- opening animation ---------------- */
 function burst(kind){
   const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const rand = (a, b) => a + Math.random() * (b - a);
+
+  /* This runs from openBox, including openings through the private preview gate. */
+  if(kind === "magic"){
+    const textEl = $("#cardBody .card-text");
+    if(!textEl) return;
+    textEl.classList.add("magic-target");
+    const sparkLayer = document.createElement("div");
+    sparkLayer.className = "burst magic" + (reduce ? " reduced" : "");
+    textEl.prepend(sparkLayer);
+    const count = reduce ? 8 : 18;
+    if(!reduce) setTimeout(() => sparkLayer.remove(), 5200);
+    for(let i = 0; i < count; i++){
+      const s = document.createElement("span");
+      s.className = i % 4 === 0 ? "spark white" : "spark";
+      const size = reduce ? rand(3, 4.5) : 2 + Math.random() * 2.2;
+      s.style.width = s.style.height = size + "px";
+      s.style.left = rand(4, 96) + "%";
+      s.style.top = rand(18, 82) + "%";
+      sparkLayer.appendChild(s);
+      if(reduce) continue;
+      const x = rand(-42, 42), y = rand(-40, 40);
+      s.animate([
+        { transform: "translate(-50%, -50%) scale(.2)", opacity: 0 },
+        { transform: "translate(-50%, -50%) scale(1)", opacity: .9, offset: .16 },
+        { transform: "translate(calc(-50% + " + x * .55 + "px), calc(-50% + " + y * .55 + "px)) scale(.72)", opacity: .65, offset: .68 },
+        { transform: "translate(calc(-50% + " + x + "px), calc(-50% + " + y + "px)) scale(.25)", opacity: 0 }
+      ], { duration: rand(2600, 3900), delay: i * 55, easing: "ease-out", fill: "both" });
+    }
+    return;
+  }
+
   if(reduce) return;
   const layer = document.createElement("div");
   layer.className = "burst";
   card.appendChild(layer);
   setTimeout(() => layer.remove(), 4200);
-
-  const rand = (a, b) => a + Math.random() * (b - a);
 
   if(kind === "hearts"){
     for(let i = 0; i < 12; i++){
@@ -1835,34 +1869,6 @@ function burst(kind){
         { transform: "translate(calc(-50% + " + (x * .8) + "px), -120px) scale(1)", opacity: .95, offset: .35 },
         { transform: "translate(calc(-50% + " + x + "px), -300px) scale(.7)", opacity: 0 }
       ], { duration: rand(2400, 3400), delay: i * 110, easing: "ease-out", fill: "both" });
-    }
-    return;
-  }
-
-  if(kind === "magic"){
-    layer.remove();
-    const textEl = $("#cardBody .card-text");
-    if(!textEl) return;
-    textEl.classList.add("magic-target");
-    const sparkLayer = document.createElement("div");
-    sparkLayer.className = "burst magic";
-    textEl.appendChild(sparkLayer);
-    setTimeout(() => sparkLayer.remove(), 5200);
-    for(let i = 0; i < 18; i++){
-      const s = document.createElement("span");
-      s.className = i % 4 === 0 ? "spark white" : "spark";
-      const size = 2 + Math.random() * 2.2;
-      s.style.width = s.style.height = size + "px";
-      s.style.left = rand(4, 96) + "%";
-      s.style.top = rand(18, 82) + "%";
-      sparkLayer.appendChild(s);
-      const x = rand(-42, 42), y = rand(-40, 40);
-      s.animate([
-        { transform: "translate(-50%, -50%) scale(.2)", opacity: 0 },
-        { transform: "translate(-50%, -50%) scale(1)", opacity: .9, offset: .16 },
-        { transform: "translate(calc(-50% + " + x * .55 + "px), calc(-50% + " + y * .55 + "px)) scale(.72)", opacity: .65, offset: .68 },
-        { transform: "translate(calc(-50% + " + x + "px), calc(-50% + " + y + "px)) scale(.25)", opacity: 0 }
-      ], { duration: rand(2600, 3900), delay: i * 55, easing: "ease-out", fill: "both" });
     }
     return;
   }
@@ -2038,4 +2044,3 @@ if(PREVIEW_REQUESTED.length) showPreviewGate(PREVIEW_REQUESTED);
 </script>
 </body>
 </html>
-
