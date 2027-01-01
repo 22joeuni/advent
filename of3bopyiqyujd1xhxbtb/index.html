@@ -140,6 +140,8 @@
     letter-spacing:.04em;text-align:center;line-height:1.45;
   }
   .tile[data-state="locked"]{cursor:default;background:linear-gradient(168deg,rgba(16,40,30,.42) 0%,rgba(7,20,15,.92) 60%,rgba(4,11,8,.97) 100%);border-color:rgba(233,197,131,.08)}
+  /* the end box carries a word where the others carry a number */
+  .tile.tile-end .tile-day{font-size:clamp(1.02rem,4.4vw,1.22rem);font-weight:600;letter-spacing:.26em;text-indent:.26em}
   .tile[data-state="locked"] .tile-day{color:#8a9c8f}
   .tile[data-state="open"]{
     border-color:rgba(233,197,131,.55);
@@ -213,6 +215,22 @@
   .text-only-foot{display:flex;align-items:center;justify-content:center;gap:.55rem;margin:1.7rem 0 .3rem;opacity:0;animation:up .8s ease .55s forwards}
   .text-only-foot i{display:block;width:46px;height:1px;background:linear-gradient(90deg,transparent,rgba(169,119,58,.6),transparent)}
   .text-only-foot b{width:5px;height:5px;transform:rotate(45deg);background:rgba(169,119,58,.8);border-radius:1px}
+
+  /* the download in the end box */
+  .download{margin:1.6rem auto .2rem;max-width:320px;text-align:center;opacity:0;animation:up .8s cubic-bezier(.2,.9,.25,1) .45s forwards}
+  .download-btn{
+    display:inline-flex;align-items:center;justify-content:center;gap:.6rem;
+    padding:.82rem 1.65rem;border-radius:999px;text-decoration:none;
+    background:linear-gradient(180deg,#b8894a,#9a6a33);color:#fff8ea;
+    font-size:.72rem;font-weight:600;letter-spacing:.2em;text-transform:uppercase;
+    box-shadow:0 14px 30px -16px rgba(90,60,20,.9),inset 0 1px 0 rgba(255,255,255,.35);
+    transition:transform .25s,filter .25s,box-shadow .3s;
+  }
+  .download-btn:hover{filter:brightness(1.08);box-shadow:0 18px 34px -16px rgba(90,60,20,.95)}
+  .download-btn:active{transform:scale(.97)}
+  .download-btn:focus-visible{outline:2px solid var(--gold-deep);outline-offset:3px}
+  .download-btn svg{width:16px;height:16px;flex:0 0 auto}
+  .download-note{margin:.7rem 0 0;font-size:.6rem;letter-spacing:.16em;text-transform:uppercase;color:#9c8a6b}
 
   .photos{display:grid;gap:.6rem;margin-top:1.3rem}
   .photos.two{grid-template-columns:1fr 1fr}
@@ -836,6 +854,13 @@ const CONFIG = {
       video: "../video/rewind-2026.mp4",
       videoPoster: "../video/rewind-2026.jpg",
       videoNote: "tap to play \u00b7 3 min 33",
+      animation: "sparkle" },
+
+    /* the last box: no night, no number — the whole calendar, in one file */
+    { end: true,
+      text: "The whole calendar, in one file.\nKeep it with you, always.",
+      download: "Ten-Nights.html",
+      downloadNote: "one file \u00b7 opens offline",
       animation: "sparkle" }
   ]
 };
@@ -886,17 +911,18 @@ function stateFor(day){
 function render(){
   grid.innerHTML = "";
   tiles.clear();
-  const boxes = CONFIG.boxes.slice().sort((a, b) => a.day - b.day);
+  const boxes = CONFIG.boxes.filter(b => !b.end).sort((a, b) => a.day - b.day)
+    .concat(CONFIG.boxes.filter(b => b.end));
 
   boxes.forEach((box, i) => {
-    const st = stateFor(box.day);
+    const st = box.end ? "open" : stateFor(box.day);
     const btn = document.createElement("button");
-    btn.className = "tile";
+    btn.className = "tile" + (box.end ? " tile-end" : "");
     btn.dataset.state = st;
-    btn.dataset.day = box.day;
+    btn.dataset.day = box.end ? "end" : box.day;
     btn.style.setProperty("--i", i);
 
-    const label = st === "locked" ? "" : (st === "open" ? "Open" : "Opened");
+    const label = box.end ? "Download" : (st === "locked" ? "" : (st === "open" ? "Open" : "Opened"));
     const mark = st === "opened"
       ? '<span class="tile-mark"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 12.5l4.6 4.6L19.5 6.8"/></svg></span>'
       : (st === "locked"
@@ -907,30 +933,32 @@ function render(){
       mark +
       (st === "opened" ? '<span class="ribbon"></span>' : "") +
       '<span class="bulb"></span>' +
-      '<span class="tile-day">' + box.day + "</span>" +
+      '<span class="tile-day">' + (box.end ? "END" : box.day) + "</span>" +
       (st === "locked"
         ? '<span class="tile-label">opens in</span>' +
           '<span class="tile-count" data-countdown="' + box.day + '">' + countdown(openTimeFor(box.day) - now()) + "</span>"
         : '<span class="tile-label">' + label + "</span>");
 
     btn.setAttribute("aria-label",
-      st === "locked" ? "December " + box.day + ", locked until 23:59"
+      box.end ? "Download the whole calendar"
+      : st === "locked" ? "December " + box.day + ", locked until 23:59"
       : st === "opened" ? "December " + box.day + ", opened. Open again"
       : "Open December " + box.day);
 
     if(st !== "locked") btn.addEventListener("click", () => openBox(box, btn));
 
     grid.appendChild(btn);
-    tiles.set(box.day, btn);
+    tiles.set(box.end ? "end" : box.day, btn);
   });
 
   updateProgress();
 }
 
 function updateProgress(){
-  const n = CONFIG.boxes.filter(b => opened.has(b.day) && (EARLY_OPEN.includes(b.day) || now() >= openTimeFor(b.day))).length;
+  const nights = CONFIG.boxes.filter(b => !b.end);
+  const n = nights.filter(b => opened.has(b.day) && (EARLY_OPEN.includes(b.day) || now() >= openTimeFor(b.day))).length;
   $("#openedCount").textContent = n;
-  $("#barFill").style.width = (n / CONFIG.boxes.length * 100) + "%";
+  $("#barFill").style.width = (n / nights.length * 100) + "%";
 }
 
 /* ---------------- private preview gate ---------------- */
@@ -997,12 +1025,12 @@ function openBox(box, tile){
   currentDay = box.day;
   if(tile){ tile.classList.add("flash"); setTimeout(() => tile.classList.remove("flash"), 620); }
 
-  const first = !opened.has(box.day) && !PREVIEW.includes(box.day);   /* a preview never records as opened */
+  const first = !box.end && !opened.has(box.day) && !PREVIEW.includes(box.day);   /* a preview never records as opened */
   if(first){ opened.add(box.day); saveOpened(opened); }
 
   cardBody.innerHTML = buildCard(box);
   card.scrollTop = 0;
-  card.classList.toggle("textonly", !(box.photos && box.photos.filter(Boolean).length) && !box.hero && box.type !== "counter");
+  card.classList.toggle("textonly", !box.end && !(box.photos && box.photos.filter(Boolean).length) && !box.hero && box.type !== "counter");
   overlay.classList.add("show");
   overlay.setAttribute("aria-hidden", "false");
   document.body.style.overflow = "hidden";
@@ -1039,8 +1067,8 @@ function markTileOpened(day){
 function buildCard(box){
   const photos = (box.photos || []).filter(Boolean);
   const isYears = box.type === "years";
-  const textOnly = !photos.length && !box.hero && box.type !== "counter" && !isYears;
-  let html = '<p class="card-day">December ' + box.day + "</p>" +
+  const textOnly = !box.end && !photos.length && !box.hero && box.type !== "counter" && !isYears;
+  let html = '<p class="card-day">' + (box.end ? "END" : "December " + box.day) + "</p>" +
              '<div class="card-rule"><i></i><b></b><i></i></div>';
 
   if(box.type === "counter"){
@@ -1054,6 +1082,16 @@ function buildCard(box){
             "</div>";
   }else if(box.text){
     html += '<p class="card-text">' + esc(box.text) + "</p>";
+  }
+
+  if(box.download){
+    html += '<div class="download">' +
+              '<a class="download-btn" href="' + esc(box.download) + '" download="' + esc(box.download) + '">' +
+                '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4.2v10.4"/><path d="M7.6 10.4 12 14.8l4.4-4.4"/><path d="M4.8 17.6v1.2a1.7 1.7 0 0 0 1.7 1.7h11a1.7 1.7 0 0 0 1.7-1.7v-1.2"/></svg>' +
+                "<span>Download</span>" +
+              "</a>" +
+              (box.downloadNote ? '<p class="download-note">' + esc(box.downloadNote) + "</p>" : "") +
+            "</div>";
   }
 
   if(isYears && box.years && box.years.length){
@@ -1159,8 +1197,9 @@ function buildCard(box){
             "</section>";
   }
 
-  html += '<section class="notes">' +
-            "<h3>Leave Youssef a message</h3>" +
+  if(!box.end){
+    html += '<section class="notes">' +
+              "<h3>Leave Youssef a message</h3>" +
             '<form class="note-form" id="noteForm">' +
               '<input class="note-name" maxlength="40" placeholder="Your name" autocomplete="name">' +
               '<textarea class="note-text" maxlength="600" rows="3" placeholder="Write something…" required></textarea>' +
@@ -1177,6 +1216,7 @@ function buildCard(box){
             "</form>" +
             (box.wall ? "" : '<ul class="note-list" id="noteList"><li class="note-empty">Loading…</li></ul>') +
           "</section>";
+  }
   return html;
 }
 
